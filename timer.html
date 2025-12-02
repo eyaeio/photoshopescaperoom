@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Control – Countdown Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --neon-cyan: #22d3ee;
+            --neon-magenta: #e879f9;
+            --neon-lime: #84cc16;
+            --neon-yellow: #fde047;
+            --deep-bg: #0b1020;
+        }
+
+        body {
+            height: 100vh;
+            overflow: hidden;
+            background: 
+                radial-gradient(1200px 700px at 20% 20%, rgba(34, 211, 238, 0.12), transparent),
+                radial-gradient(1200px 700px at 80% 80%, rgba(232, 121, 249, 0.12), transparent),
+                linear-gradient(135deg, #0b1020 0%, #1a1a2e 100%);
+            background-attachment: fixed;
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Pulsing grid overlay */
+        .grid-bg {
+            position: fixed;
+            inset: 0;
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+            pointer-events: none;
+            z-index: 0;
+            animation: pulseGrid 4s ease-in-out infinite;
+        }
+
+        @keyframes pulseGrid {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes glow {
+            0%, 100% { 
+                box-shadow: 0 0 12px rgba(34, 211, 238, 0.4), 
+                            inset 0 0 20px rgba(34, 211, 238, 0.1); 
+            }
+            50% { 
+                box-shadow: 0 0 20px rgba(34, 211, 238, 0.6), 
+                            inset 0 0 30px rgba(34, 211, 238, 0.15); 
+            }
+        }
+
+        @keyframes glowMagenta {
+            0%, 100% { 
+                box-shadow: 0 0 12px rgba(232, 121, 249, 0.4), 
+                            inset 0 0 20px rgba(232, 121, 249, 0.1); 
+            }
+            50% { 
+                box-shadow: 0 0 20px rgba(232, 121, 249, 0.6), 
+                            inset 0 0 30px rgba(232, 121, 249, 0.15); 
+            }
+        }
+
+        @keyframes glowLime {
+            0%, 100% { 
+                box-shadow: 0 0 12px rgba(132, 204, 22, 0.4), 
+                            inset 0 0 20px rgba(132, 204, 22, 0.1); 
+            }
+            50% { 
+                box-shadow: 0 0 20px rgba(132, 204, 22, 0.6), 
+                            inset 0 0 30px rgba(132, 204, 22, 0.15); 
+            }
+        }
+
+        @keyframes flashRed {
+            0%, 100% { background: rgba(220, 38, 38, 0.3); }
+            50% { background: rgba(220, 38, 38, 0.6); }
+        }
+
+        .timer-card {
+            background: rgba(11, 16, 32, 0.7);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            animation: glow 3s ease-in-out infinite;
+            transition: transform 0.2s ease, border-color 0.3s ease;
+        }
+
+        .timer-card:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Color variants for each timer */
+        .timer-card.color-cyan {
+            border-color: #22d3ee;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-cyan:hover { border-color: #06b6d4; }
+        .timer-card.color-cyan .timer-display { color: #22d3ee; }
+
+        .timer-card.color-magenta {
+            border-color: #e879f9;
+            background: linear-gradient(135deg, rgba(232, 121, 249, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-magenta:hover { border-color: #d946ef; }
+        .timer-card.color-magenta .timer-display { color: #e879f9; }
+
+        .timer-card.color-lime {
+            border-color: #84cc16;
+            background: linear-gradient(135deg, rgba(132, 204, 22, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-lime:hover { border-color: #65a30d; }
+        .timer-card.color-lime .timer-display { color: #84cc16; text-shadow: 0 0 10px rgba(132, 204, 22, 0.8), 0 0 20px rgba(132, 204, 22, 0.6); }
+
+        .timer-card.color-yellow {
+            border-color: #fde047;
+            background: linear-gradient(135deg, rgba(253, 224, 71, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-yellow:hover { border-color: #facc15; }
+        .timer-card.color-yellow .timer-display { color: #fde047; text-shadow: 0 0 10px rgba(253, 224, 71, 0.8), 0 0 20px rgba(253, 224, 71, 0.6); }
+
+        .timer-card.color-orange {
+            border-color: #fb923c;
+            background: linear-gradient(135deg, rgba(251, 146, 60, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-orange:hover { border-color: #f97316; }
+        .timer-card.color-orange .timer-display { color: #fb923c; text-shadow: 0 0 10px rgba(251, 146, 60, 0.8), 0 0 20px rgba(251, 146, 60, 0.6); }
+
+        .timer-card.color-purple {
+            border-color: #a78bfa;
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-purple:hover { border-color: #8b5cf6; }
+        .timer-card.color-purple .timer-display { color: #a78bfa; text-shadow: 0 0 10px rgba(167, 139, 250, 0.8), 0 0 20px rgba(167, 139, 250, 0.6); }
+
+        .timer-card.color-pink {
+            border-color: #f472b6;
+            background: linear-gradient(135deg, rgba(244, 114, 182, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-pink:hover { border-color: #ec4899; }
+        .timer-card.color-pink .timer-display { color: #f472b6; text-shadow: 0 0 10px rgba(244, 114, 182, 0.8), 0 0 20px rgba(244, 114, 182, 0.6); }
+
+        .timer-card.color-emerald {
+            border-color: #34d399;
+            background: linear-gradient(135deg, rgba(52, 211, 153, 0.15), rgba(11, 16, 32, 0.7));
+        }
+        .timer-card.color-emerald:hover { border-color: #10b981; }
+        .timer-card.color-emerald .timer-display { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.8), 0 0 20px rgba(52, 211, 153, 0.6); }
+
+        .timer-display {
+            font-family: 'Courier New', monospace;
+            font-size: 3.5rem;
+            font-weight: 900;
+            text-shadow: 
+                0 0 10px rgba(34, 211, 238, 0.8),
+                0 0 20px rgba(34, 211, 238, 0.6),
+                0 0 30px rgba(34, 211, 238, 0.4);
+            color: var(--neon-cyan);
+            letter-spacing: 0.1em;
+            line-height: 1;
+        }
+
+        .timer-expired {
+            animation: flashRed 0.5s ease-in-out infinite !important;
+            border-color: #dc2626 !important;
+        }
+
+        .timer-expired .timer-display {
+            color: #ef4444;
+            text-shadow: 
+                0 0 10px rgba(239, 68, 68, 0.8),
+                0 0 20px rgba(239, 68, 68, 0.6);
+        }
+
+        .master-control {
+            background: rgba(11, 16, 32, 0.85);
+            border: 3px solid var(--neon-magenta);
+            border-radius: 20px;
+            backdrop-filter: blur(12px);
+            animation: glowMagenta 3.5s ease-in-out infinite;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+            border: none;
+            color: white;
+            font-weight: 700;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(34, 211, 238, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(34, 211, 238, 0.5);
+        }
+
+        .btn-secondary {
+            background: rgba(232, 121, 249, 0.2);
+            border: 2px solid var(--neon-magenta);
+            color: var(--neon-magenta);
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(232, 121, 249, 0.3);
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            border: 2px solid #ef4444;
+            color: #fca5a5;
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 0.4);
+            border-color: #dc2626;
+        }
+
+        .level-btn {
+            width: 32px;
+            height: 32px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: transparent;
+            color: rgba(255, 255, 255, 0.6);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 600;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .level-btn:hover {
+            border-color: rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .level-btn.completed {
+            background: #22c55e;
+            border-color: #16a34a;
+            color: white;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+        }
+
+        .input-heist {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(34, 211, 238, 0.4);
+            border-radius: 8px;
+            color: white;
+            padding: 0.5rem 0.75rem;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: border-color 0.3s ease;
+            text-align: center;
+        }
+
+        .input-heist:focus {
+            outline: none;
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+        }
+
+        .input-heist::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .page-title {
+            font-size: 1.75rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta), var(--neon-lime));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 0.05em;
+            text-shadow: 0 0 30px rgba(34, 211, 238, 0.5);
+        }
+
+        /* Scanlines effect */
+        .scanlines::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255,255,255,0.02),
+                rgba(255,255,255,0.02) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            mix-blend-mode: overlay;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-bg"></div>
+    
+    <div class="relative z-10 flex flex-col h-screen px-4 py-4">
+        <!-- Header -->
+        <div class="max-w-[1800px] w-full mx-auto mb-3">
+            <h1 class="page-title text-center mb-1">Mission Control – Countdown Hub</h1>
+        </div>
+
+        <!-- Master Control Panel -->
+        <div class="max-w-[1800px] w-full mx-auto mb-3">
+            <div class="master-control p-4 scanlines relative">
+                <div class="flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <svg class="text-lime-400" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span class="text-lg font-bold text-lime-300">Master Control</span>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="freezeAll" class="btn-primary text-sm">
+                            <span class="flex items-center gap-2">
+                                ❄️ Freeze All
+                            </span>
+                        </button>
+                        <button id="resumeAll" class="btn-secondary text-sm">
+                            ▶️ Resume All
+                        </button>
+                        <button id="resetAll" class="btn-danger text-sm">
+                            🔄 Reset All
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timer Grid -->
+        <div class="max-w-[1800px] w-full mx-auto flex-1 min-h-0">
+            <div id="timerGrid" class="grid grid-cols-3 grid-rows-2 gap-4 h-full">
+                <!-- Timers will be inserted here by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Timer state management
+        const timers = [];
+        const INITIAL_TIME = 120; // 2 minutes in seconds
+
+        // Alarm beep using Web Audio API
+        const playAlarm = () => {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = 880; // A5 note
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        };
+
+        // Format time as MM:SS
+        const formatTime = (seconds) => {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        };
+
+        // Timer class
+        class Timer {
+            constructor(id) {
+                this.id = id;
+                this.timeRemaining = INITIAL_TIME;
+                this.isRunning = false;
+                this.intervalId = null;
+                this.hasExpired = false;
+                this.nameInput = null;
+                this.displayElement = null;
+                this.cardElement = null;
+                this.levelButtons = [];
+                this.completedLevels = new Set();
+                
+                // Assign color based on timer ID
+                const colors = ['cyan', 'magenta', 'lime', 'yellow', 'orange', 'purple', 'pink', 'emerald'];
+                this.colorClass = `color-${colors[(id - 1) % colors.length]}`;
+            }
+
+            start() {
+                if (this.isRunning || this.timeRemaining === 0) return;
+                this.isRunning = true;
+                this.hasExpired = false;
+                this.cardElement.classList.remove('timer-expired');
+                
+                this.intervalId = setInterval(() => {
+                    if (this.timeRemaining > 0) {
+                        this.timeRemaining--;
+                        this.updateDisplay();
+                    } else {
+                        this.expire();
+                    }
+                }, 1000);
+            }
+
+            pause() {
+                this.isRunning = false;
+                if (this.intervalId) {
+                    clearInterval(this.intervalId);
+                    this.intervalId = null;
+                }
+            }
+
+            reset() {
+                this.pause();
+                this.timeRemaining = INITIAL_TIME;
+                this.hasExpired = false;
+                this.cardElement.classList.remove('timer-expired');
+                this.updateDisplay();
+            }
+
+            expire() {
+                this.pause();
+                this.hasExpired = true;
+                this.cardElement.classList.add('timer-expired');
+                playAlarm();
+            }
+
+            updateDisplay() {
+                this.displayElement.textContent = formatTime(this.timeRemaining);
+            }
+
+            toggleLevel(levelNumber) {
+                if (this.completedLevels.has(levelNumber)) {
+                    this.completedLevels.delete(levelNumber);
+                    this.levelButtons[levelNumber - 1].classList.remove('completed');
+                } else {
+                    this.completedLevels.add(levelNumber);
+                    this.levelButtons[levelNumber - 1].classList.add('completed');
+                }
+            }
+
+            render() {
+                const card = document.createElement('div');
+                card.className = `timer-card ${this.colorClass} p-4 scanlines relative`;
+                this.cardElement = card;
+
+                card.innerHTML = `
+                    <div class="flex flex-col gap-2 h-full">
+                        <!-- Timer Name Input -->
+                        <input 
+                            type="text" 
+                            class="input-heist text-lg font-semibold" 
+                            placeholder="Group ${this.id}"
+                            maxlength="40"
+                        />
+                        
+                        <!-- Level Buttons -->
+                        <div class="flex gap-1 justify-center">
+                            <button class="level-btn" data-level="1">1</button>
+                            <button class="level-btn" data-level="2">2</button>
+                            <button class="level-btn" data-level="3">3</button>
+                            <button class="level-btn" data-level="4">4</button>
+                            <button class="level-btn" data-level="5">5</button>
+                            <button class="level-btn" data-level="6">6</button>
+                        </div>
+                        
+                        <!-- Timer Display -->
+                        <div class="timer-display text-center flex-1 flex items-center justify-center">
+                            ${formatTime(this.timeRemaining)}
+                        </div>
+                        
+                        <!-- Controls -->
+                        <div class="flex gap-2 justify-center">
+                            <button class="btn-start btn-primary text-xs px-3 py-1.5">
+                                ▶️ Start
+                            </button>
+                            <button class="btn-pause btn-secondary text-xs px-2 py-1.5">
+                                ⏸️ Pause
+                            </button>
+                            <button class="btn-reset btn-danger text-xs px-2 py-1.5">
+                                🔄 Reset
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                // Store references
+                this.nameInput = card.querySelector('input');
+                this.displayElement = card.querySelector('.timer-display');
+                this.levelButtons = Array.from(card.querySelectorAll('.level-btn'));
+
+                // Attach event listeners
+                card.querySelector('.btn-start').addEventListener('click', () => this.start());
+                card.querySelector('.btn-pause').addEventListener('click', () => this.pause());
+                card.querySelector('.btn-reset').addEventListener('click', () => this.reset());
+                
+                // Attach level button listeners
+                this.levelButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const level = parseInt(btn.dataset.level);
+                        this.toggleLevel(level);
+                    });
+                });
+
+                return card;
+            }
+        }
+
+        // Initialize timers
+        const initTimers = () => {
+            const grid = document.getElementById('timerGrid');
+            
+            for (let i = 1; i <= 6; i++) {
+                const timer = new Timer(i);
+                timers.push(timer);
+                grid.appendChild(timer.render());
+            }
+        };
+
+        // Master controls
+        document.getElementById('freezeAll').addEventListener('click', () => {
+            timers.forEach(timer => timer.pause());
+        });
+
+        document.getElementById('resumeAll').addEventListener('click', () => {
+            timers.forEach(timer => {
+                if (!timer.hasExpired && timer.timeRemaining > 0 && !timer.isRunning) {
+                    timer.start();
+                }
+            });
+        });
+
+        document.getElementById('resetAll').addEventListener('click', () => {
+            if (confirm('Reset all timers to 2:00? This will stop all running timers.')) {
+                timers.forEach(timer => timer.reset());
+            }
+        });
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', initTimers);
+    </script>
+</body>
+</html>

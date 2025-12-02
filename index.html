@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photoshop Escape Room - The Great Heist</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+        }
+        
+        @keyframes glow {
+            0%, 100% { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor); }
+            50% { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 8px currentColor); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .power-up-icon {
+            animation: glow 2s ease-in-out infinite, float 3s ease-in-out infinite;
+        }
+
+        .power-up-container:hover .power-up-icon {
+            animation: glow 1s ease-in-out infinite, float 2s ease-in-out infinite;
+        }
+        /* Ensure inline SVGs inside power-up icons scale to the wrapper size */
+        .power-up-icon > svg { width: 100%; height: 100%; }
+        
+        /* Optional: Add overlay for better text readability (reduced to let background show more)
+           Lowered opacity so background image is more visible behind UI containers */
+        #root::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.12);
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <div id="browserCheck" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 99999; display: flex; align-items: center; justify-content: center;">
+        <div style="background: #1f2937; padding: 2rem; border-radius: 1rem; max-width: 500px; width: 90%; border: 2px solid #10b981; text-align: center;">
+            <h2 style="color: #10b981; font-size: 1.5rem; margin-bottom: 1rem;">⚠️ Browser Compatibility Notice</h2>
+            <p style="color: white; margin-bottom: 1.5rem;">This escape room is optimized for <strong style="color: #10b981;">Google Chrome</strong>. Please use Chrome for the best experience.</p>
+            <p style="color: #9ca3af; font-size: 0.9rem; margin-bottom: 1.5rem;">Using other browsers (Edge, Firefox, etc.) may cause unexpected issues.</p>
+            <button onclick="document.getElementById('browserCheck').style.display='none'" style="background: #10b981; color: white; padding: 0.75rem 2rem; border: none; border-radius: 0.5rem; font-weight: bold; cursor: pointer;">I Understand</button>
+        </div>
+    </div>
+
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Google Drive upload links for each level (1‑5). Each level has its own subfolder.
+        const GOOGLE_DRIVE_UPLOAD_LINKS = [
+            // Level 1 – The Vanishing Act
+            "https://drive.google.com/drive/folders/1tYKk_aqejn5acwD6wkTcK21p7cTToO7I",
+            // Level 2 – Fast & Flip-rious
+            "https://drive.google.com/drive/folders/1JSor9u7ShqUCZhJEoNAdz9rLA7IVEZ9P",
+            // Level 3 – Red Light, Green Light
+            "https://drive.google.com/drive/folders/10ba3UgD-WkrWeaqGdBAtomeBQ1vuRXDw",
+            // Level 4 – Ghost Protocol
+            "https://drive.google.com/drive/folders/17LAHBuXVgIoT77Jh75A23B474dghKSi-",
+            // Level 5 – Identity Forge
+            "https://drive.google.com/drive/folders/17LAHBuXVgIoT77Jh75A23B474dghKSi-"
+        ];
+        // If you need a general download link for resources you can still specify it here.
+        const GOOGLE_DRIVE_DOWNLOAD_LINK = "https://drive.google.com/drive/folders/YOUR_DOWNLOAD_FOLDER_ID_HERE";
+        
+        // Lucide React icons as inline SVG components
+        const Lock = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+        );
+        
+        const Unlock = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+            </svg>
+        );
+        
+        const CheckCircle = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+        );
+        
+        const Camera = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+            </svg>
+        );
+        
+        const Layers = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                <polyline points="2 17 12 22 22 17"/>
+                <polyline points="2 12 12 17 22 12"/>
+            </svg>
+        );
+        
+        const Palette = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="13.5" cy="6.5" r=".5"/>
+                <circle cx="17.5" cy="10.5" r=".5"/>
+                <circle cx="8.5" cy="7.5" r=".5"/>
+                <circle cx="6.5" cy="12.5" r=".5"/>
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+            </svg>
+        );
+        
+        const Type = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="4 7 4 4 20 4 20 7"/>
+                <line x1="9" x2="15" y1="20" y2="20"/>
+                <line x1="12" x2="12" y1="4" y2="20"/>
+            </svg>
+        );
+        
+        const Clock = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+            </svg>
+        );
+        
+        const Users = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+        );
+        
+        const Award = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="6"/>
+                <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
+            </svg>
+        );
+        
+        const Zap = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+        );
+        
+        const Snowflake = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="2" x2="22" y1="12" y2="12"/>
+                <line x1="12" x2="12" y1="2" y2="22"/>
+                <path d="m20 16-4-4 4-4"/>
+                <path d="m4 8 4 4-4 4"/>
+                <path d="m16 4-4 4-4-4"/>
+                <path d="m8 20 4-4 4 4"/>
+            </svg>
+        );
+        
+        const Lightbulb = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                <path d="M9 18h6"/>
+                <path d="M10 22h4"/>
+            </svg>
+        );
+
+        const Disappear = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12h6" />
+                <path d="M16 12h6" />
+                <path d="M12 2v6" />
+                <path d="M12 16v6" />
+                <line x1="7" y1="7" x2="9" y2="9" />
+                <line x1="15" y1="7" x2="17" y2="9" />
+                <line x1="7" y1="17" x2="9" y2="15" />
+                <circle cx="12" cy="12" r="3" />
+            </svg>
+        );
+
+        const Car = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 13l1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13" />
+                <rect x="3" y="13" width="18" height="6" rx="2" ry="2" />
+                <circle cx="7.5" cy="18.5" r="1.5" />
+                <circle cx="16.5" cy="18.5" r="1.5" />
+            </svg>
+        );
+
+        const TrafficLight = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
+                <circle cx="12" cy="7" r="1.8" fill="#f87171" />
+                <circle cx="12" cy="12" r="1.8" fill="#f59e0b" />
+                <circle cx="12" cy="17" r="1.8" fill="#34d399" />
+            </svg>
+        );
+
+        // Puzzle icon for the matching level
+        const Puzzle = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8a2 2 0 0 1 2-2h3V4h2v2h3a2 2 0 0 1 2 2v3h2v2h-2v3a2 2 0 0 1-2 2h-3v2h-2v-2H6a2 2 0 0 1-2-2v-3H2v-2h2V8z"/>
+            </svg>
+        );
+
+        const PhotoshopEscapeRoom = () => {
+            const [currentLevel, setCurrentLevel] = useState(0);
+            const [teamName, setTeamName] = useState('');
+            const [startTime, setStartTime] = useState(null);
+            const [elapsedTime, setElapsedTime] = useState(0);
+            const [completedLevels, setCompletedLevels] = useState([false, false, false, false, false]);
+            const [showInstructions, setShowInstructions] = useState(true);
+            const [showVictory, setShowVictory] = useState(false);
+            const [lang, setLang] = useState('en');
+            
+            // Power-ups state
+            const [powerUps, setPowerUps] = useState({
+                timeFreeze: 1,
+                hint: 10,
+                stealPlayer: 1,
+                spy: 1
+            });
+            const [frozenUntil, setFrozenUntil] = useState(0);
+            const [hintsUsedThisLevel, setHintsUsedThisLevel] = useState(0);
+            const [revealedHints, setRevealedHints] = useState([]);
+
+            // Level 5 replaced by external Tool Chase game (toolchase.html).
+
+            useEffect(() => {
+                let interval;
+                if (startTime && !showVictory && frozenUntil < Date.now()) {
+                    interval = setInterval(() => {
+                        setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+                    }, 1000);
+                }
+                return () => clearInterval(interval);
+            }, [startTime, showVictory, frozenUntil]);
+
+			useEffect(() => {
+				const backgrounds = [
+					'images/background_board.jpg',  // Level 1
+					'images/bgtask2.jpg',  // Level 2 
+					'images/bgtask3.jpg',  // Level 3
+					'images/bgtask4.jpg',  // Level 4
+					'images/bgtaskpassport.webp'   // Level 5
+				];
+				
+				if (!showInstructions && !showVictory) {
+					document.body.style.backgroundImage = `url('${backgrounds[currentLevel]}')`;
+				} else {
+					document.body.style.backgroundImage = `url('images/background_board.jpg')`;
+				}
+			}, [currentLevel, showInstructions, showVictory]);
+
+
+
+
+
+
+            const formatTime = (seconds) => {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            };
+
+            const startEscapeRoom = () => {
+                if (teamName.trim()) {
+                    setShowInstructions(false);
+                    setStartTime(Date.now());
+                }
+            };
+            
+            const usePowerUp = (type) => {
+                if (powerUps[type] <= 0) {
+                    alert('❌ You have no more of this power-up!');
+                    return;
+                }
+                
+                if (type === 'timeFreeze') {
+                    alert('🧊 Time Freeze activated! Another team has been frozen for 2 minutes. Ask your teacher to select the target team.');
+                    setPowerUps(prev => ({...prev, timeFreeze: prev.timeFreeze - 1}));
+                    
+                } else if (type === 'hint') {
+                    if (hintsUsedThisLevel >= 3) {
+                        alert('❌ Maximum 3 hints per level! You\'ve used all hints for this level.');
+                        return;
+                    }
+                    
+                    const currentHintIndex = hintsUsedThisLevel;
+                    setRevealedHints(prev => [...prev, currentHintIndex]);
+                    setHintsUsedThisLevel(prev => prev + 1);
+                    setPowerUps(prev => ({...prev, hint: prev.hint - 1}));
+                    
+                } else if (type === 'stealPlayer') {
+                    alert('🎯 Steal Player activated! Choose a player from another team to join yours for 2 minutes. That player will receive a reward from the teacher!');
+                    setPowerUps(prev => ({...prev, stealPlayer: prev.stealPlayer - 1}));
+                    
+                } else if (type === 'spy') {
+                    alert('🔍 Spy Mode activated! You can view another team\'s progress for 2 minutes. Ask your teacher to allow you to observe.');
+                    setPowerUps(prev => ({...prev, spy: prev.spy - 1}));
+                }
+            };
+
+            const completeLevel = (levelIndex) => {
+                const passwordDialog = document.createElement('div');
+                passwordDialog.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 9999;';
+                
+                passwordDialog.innerHTML = `
+                    <div style="background: #1f2937; padding: 30px; border-radius: 12px; border: 2px solid #10b981; max-width: 400px; width: 90%;">
+                        <h3 style="color: #10b981; font-size: 24px; font-weight: bold; margin-bottom: 20px; text-align: center;">🔒 Teacher Password Required</h3>
+                        <input type="password" id="teacherPassword" placeholder="Enter password" style="width: 100%; padding: 12px; background: #374151; color: white; border: 2px solid #10b981; border-radius: 8px; font-size: 16px; margin-bottom: 20px; box-sizing: border-box;" />
+                        <div style="display: flex; gap: 10px;">
+                            <button id="cancelBtn" style="flex: 1; padding: 12px; background: #6b7280; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px;">Cancel</button>
+                            <button id="submitBtn" style="flex: 1; padding: 12px; background: #10b981; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px;">Submit</button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(passwordDialog);
+                
+                const input = document.getElementById('teacherPassword');
+                const submitBtn = document.getElementById('submitBtn');
+                const cancelBtn = document.getElementById('cancelBtn');
+                
+                input.focus();
+                
+                const showUnlockNotification = (nextLevel) => {
+                    const notification = document.createElement('div');
+                    notification.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); width: 400px; max-width: 90%; background: linear-gradient(135deg, #10b981, #059669); padding: 40px; border-radius: 20px; box-shadow: 0 20px 60px rgba(16, 185, 129, 0.6); z-index: 10000; text-align: center; transition: transform 0.3s ease;';
+                    
+                    const levelNames = ["Level 2!", "Level 3!", "Level 4!", "Level 5!", "Victory!"];
+                    const emojis = ["🔵", "🟣", "🔴", "🟢", "🎉"];
+                    
+                    // For Level 1-4 completion, show video first
+                    if (levelIndex === 0 || levelIndex === 1 || levelIndex === 2 || levelIndex === 3) {
+                        const videoOverlay = document.createElement('div');
+                        videoOverlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 99999; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease;';
+                        
+                        const video = document.createElement('video');
+                        video.style.cssText = 'width: 100%; height: 100%; object-fit: cover;';
+                        video.src = levelIndex === 0 ? 'videos/task1video.mp4' : 
+                                  levelIndex === 1 ? 'videos/task2video.mp4' : 
+                                  levelIndex === 2 ? 'videos/task3video.mp4' : 
+                                  'videos/task4video.mp4';
+                        video.muted = true;
+                        video.autoplay = true;
+                        
+                        videoOverlay.appendChild(video);
+                        document.body.appendChild(videoOverlay);
+                        
+                        // After video ends (5 seconds), fade out and show the unlock notification
+                        video.onended = () => {
+                            videoOverlay.style.opacity = '0';
+                            setTimeout(() => {
+                                document.body.removeChild(videoOverlay);
+                                showNotification();
+                            }, 500);
+                        };
+                    } else {
+                        showNotification();
+                    }
+                    
+                    // Extracted notification display logic into separate function
+                    function showNotification() {
+                        notification.innerHTML = `
+                            <div style="font-size: 60px; margin-bottom: 10px;">${emojis[levelIndex]}</div>
+                            <h2 style="color: white; font-size: 32px; font-weight: bold; margin-bottom: 10px;">Unlocked!</h2>
+                            <p style="color: white; font-size: 24px; font-weight: bold;">${levelNames[levelIndex]}</p>
+                        `;
+                        
+                        document.body.appendChild(notification);
+                        
+                        setTimeout(() => {
+                            notification.style.transform = 'translate(-50%, -50%) scale(1)';
+                        }, 10);
+                        
+                        setTimeout(() => {
+                            notification.style.transform = 'translate(-50%, -50%) scale(0)';
+                            setTimeout(() => {
+                                document.body.removeChild(notification);
+                            }, 300);
+                        }, 2000);
+                    }
+                };
+                
+                // Teacher passwords per level (levelIndex is 0-based: 0 -> Level 1)
+                const TEACHER_PASSWORDS = [
+                    'operatingsystem', // Level 1
+                    'networking',      // Level 2
+                    'cybersecurity',   // Level 3
+                    'filemanagement',  // Level 4
+                    'photoshop'       // Level 5
+                ];
+
+                const checkPassword = () => {
+                    const password = (input.value || '').trim().toLowerCase();
+                    const expected = TEACHER_PASSWORDS[levelIndex] || '';
+
+                    if (password === expected) {
+                        document.body.removeChild(passwordDialog);
+                        
+                        // For Level 5, redirect directly to Level 6 (Tool Chase) without video
+                        if (levelIndex === 4) {
+                            window.location.href = 'toolchase.html';
+                            return;
+                        }
+
+                        showUnlockNotification(levelIndex);
+                        
+                        setTimeout(() => {
+                            const newCompleted = [...completedLevels];
+                            newCompleted[levelIndex] = true;
+                            setCompletedLevels(newCompleted);
+                            setHintsUsedThisLevel(0);
+                            setRevealedHints([]);
+                            
+                            if (levelIndex < 4) {
+                                setCurrentLevel(levelIndex + 1);
+                            } else {
+                                setShowVictory(true);
+                            }
+                        }, 2000);
+                    } else {
+                        alert("❌ Incorrect password. Please ask your teacher for approval.");
+                        document.body.removeChild(passwordDialog);
+                    }
+                };
+                
+                submitBtn.onclick = checkPassword;
+                cancelBtn.onclick = () => document.body.removeChild(passwordDialog);
+                input.onkeypress = (e) => {
+                    if (e.key === 'Enter') checkPassword();
+                };
+            };
+
+            const levels = [
+                {
+                    id: 1,
+                    title: "The Vanishing Act",
+                    icon: Disappear,
+                    color: "from-indigo-500 to-blue-500",
+                    skill: "Object Removal & Restoration",
+                    task: "Master the art of removing objects while preserving image authenticity",
+                    image: "images/task1_crownA.png",
+                    tools: ["Content-Aware Fill", "Spot Healing Brush", "Patch Tool"],
+                    instructions: [
+                        "Right click the Challenge Image and Save Image As to your Downloads folder",
+                        "Remove the crown from the glass casing seamlessly.",
+                        "Add your group name on the picture",
+                        "Export file to PNG and upload to the Google Drive Link provided."
+                    ],
+                    hints: [
+                        "💡 HINT 1: Start with larger objects using Content-Aware Fill (Edit > Content-Aware Fill). Make a loose selection around the object.",
+                        "💡 HINT 2: The Spot-Healing Brush is perfect for small imperfections. Work with a soft-edged brush at 80-100% opacity.",
+                        "💡 HINT 3: Use the Search icon at the top right corner to look for tools!"
+                    ],
+                    challenge: "MAKE THE CROWN DISAPPEAR."
+                },
+                {
+                    id: 2,
+                    title: "Fast & Flip-rious",
+                    icon: Car,
+                    color: "from-blue-500 to-cyan-500",
+                    skill: "Selection and Transform Tools",
+                    task: "Your crew’s escape depends on this. Craft the perfect key, match every curve and color, and start the engine before the sirens close in.",
+                    tools: ["Quick Select Tool", "Magic Wand Tool", "Lasso Tools", "Flip", "Rotate"],
+                    instructions: [
+                        "Right click the Challenge Image and Save Image As to your Downloads folder.",
+                        "Edit the key so it matches the sample output (color, highlights, and orientation).",
+                        "Add your group name on the picture",
+                        "Export file to PNG and upload to the Google Drive Link provided."
+                    ],
+                    hints: [
+                        "💡 HINT 1: Use 'Select and Mask' (Alt+Ctrl+R) for better edge refinement.",
+                        "💡 HINT 2: Use Flip and Rotate to match orientation; adjust highlights after transforming."
+                    ],
+                    challenge: "Start your engine! The key to your great escape.",
+                },
+                {
+                    id: 3,
+                    title: "Red Light, Green Light",
+                    icon: TrafficLight,
+                    color: "from-green-500 to-lime-500",
+                    skill: "Adjustment Layers & Color Replacement",
+                    task: "The city’s surveillance grid has locked onto your trail. Your task: hack the signal and flip every red light to green before the cops close in.",
+                    image: "images/task3_redlight.png",
+                    tools: ["Hue/Saturation", "Adjustment Layer", "Quick Selection Tool"],
+                    instructions: [
+                        "Right click the Challenge Image and Save Image As to your Downloads folder",
+                        "Use Hue/Saturation, Selective Color, or Replace Color to turn red areas green",
+                        "Add your group name on the picture",
+                        "Export file to PNG and upload to the Google Drive Link provided."
+                    ],
+                    hints: [
+                        "💡 HINT 1: Use Hue/Saturation and target Reds to shift hue towards green.",
+                        "💡 HINT 2: Selective Color allows fine control over Reds to Greens conversions.",
+                        "💡 HINT 3: Use Replace Color for quick swaps and masks to limit the effect."
+                    ],
+                    challenge: "Turn all red lights green while keeping the image natural and consistent"
+                },
+                {
+                    id: 4,
+                    title: "Ghost Protocol",
+                    icon: Zap,
+                    color: "from-green-800 to-black",
+                    skill: "Layer Hierarchy & Clipping Masks",
+                    task: "The heist is complete, but a hidden CCTV file threatens to expose everything. Dive into the layers, unmask the evidence, and erase your digital footprints before dawn.",
+                    image: "images/task4_screenshot.PNG",
+                    tools: ["Layers Panel", "Clipping Mask", "Visibility"],
+                    instructions: [
+                        "Open the file: 'Task4_Wanted.psd'",
+                        "Inspect the Layers panel to find hidden or clipped layers",
+                        "Release clipping masks and toggle visibility to reveal the CCTV photo",
+                        "Do not delete, hide, or rearrange layers — change clipping and visibility only",
+                        "Export your recovered image as: [TeamName]_Level4_GhostProtocol.psd"
+                    ],
+                    hints: [
+                        "💡 HINT 1: You don’t always have to delete evidence — sometimes you just hide it differently.",
+                        "💡 HINT 2: Check layer relationships. Not everything visible is independent.",
+                        "💡 HINT 3: Release clipping mask."
+                    ],
+                    challenge: "Your mission: Recover the CCTV evidence before the police trace your signal.",
+                    sample: "images/task4_output.gif",
+                    psd: "Task4_Wanted.psd"
+                },
+                {
+                    id: 5,
+                    title: "Identity Forge",
+                    icon: Users,
+                    color: "from-purple-600 to-indigo-600",
+                    skill: "Document Design & Typography",
+                    task: "Your final escape requires a flawless fake passport. Master advanced text tools, precise alignment, and photo manipulation to create an identity that can fool any border guard.",
+                    image: "images/task5passport_screenshot.PNG",
+                    tools: ["Type Tool", "Move Tool", "Rounded Rectangle Tool", "Transform", "Layer Styles"],
+                    instructions: [
+                        "Download and extract 'passport.rar' ",
+                        "Open'background.png' image in Photoshop, add all the other details",
+                        "Insert and properly size your team member's photo in the designated area",
+                        "Match fonts, spacing, and alignment to look authentic and professional",
+                        "Export final passport as: [TeamName]_Level5_IdentityForge.jpg"
+                    ],
+                    hints: [
+                        "💡 HINT 1: Use Character Panel (Window > Character) for precise font control and kerning.",
+                        "💡 HINT 2: Transform tools (Ctrl+T) help resize and position photos perfectly.",
+                        "💡 HINT 3: Layer Styles can add subtle effects to make text look embossed or official."
+                    ],
+                    challenge: "Create a passport so convincing, even you'd believe it's real",
+                    sample: "images/task5passport_output.gif",
+                    psd: "passport.rar",
+                    teacherPassword: "photoshop"
+                },
+                {
+                    id: 6,
+                    title: "Tool Match-Up",
+                    icon: Puzzle,
+                    color: "from-yellow-500 to-orange-500",
+                    skill: "Tool Recognition & Matching",
+                    task: "Match each tool icon to its correct name using drag and drop.",
+                    tools: ["Camera Tool", "Layers Panel", "Palette", "Type Tool"],
+                    instructions: [
+                        "Drag each icon from the right column onto the corresponding tool name on the left.",
+                        "If you drop an icon on the wrong name, it will return to the pool.",
+                        "When all icons are matched correctly, notify your teacher to proceed."
+                    ],
+                    hints: [
+                        "💡 HINT 1: Look closely at the shape of each icon to identify the tool.",
+                        "💡 HINT 2: Drag and drop carefully – you can try again if it doesn't match.",
+                        "💡 HINT 3: Once all matches are correct, the completion message will appear."
+                    ],
+                    challenge: "Match every tool icon to its correct name without any mistakes"
+                }
+            ];
+
+            // Translations for Intro (English + Vietnamese)
+            const translations = {
+                en: {
+                    title: 'The Great Heist',
+                    subtitle: 'A High-Stakes Photoshop Challenge',
+                    missionHeading: 'Mission Briefing',
+                    missionBody: "Attention, elite crew! You're about to execute the most daring digital heist of the century. Your mission: infiltrate the high-security design vault and complete 6 crucial Photoshop operations. Work fast, stay sharp, and use your power-ups wisely to outmaneuver rival crews!",
+                    stats: {
+                        duration: 'Duration: ~60 minutes',
+                        team: 'Team Activity',
+                        levels: '6 Levels to Complete',
+                        powerups: 'Power-Ups Available'
+                    },
+                    powerUpsHeading: "⚡ Power-Ups You'll Get:",
+                    pu: {
+                        timeFreeze: 'Time Freeze (x1)',
+                        timeFreezeDesc: "Freeze another team for 2 minutes - teacher locks their computer",
+                        hint: 'Hint (x10)',
+                        hintDesc: 'Reveal helpful tips - max 3 hints per level',
+                        steal: 'Steal Player (x1)',
+                        stealDesc: 'Recruit a player from another team for 2 minutes (they get a reward!)',
+                        spy: 'Spy Mode (x1)',
+                        spyDesc: "Observe another team's progress for 2 minutes"
+                    },
+                    enterTeamName: 'Enter Your Team Name:',
+                    placeholder: 'e.g., Design Dragons',
+                    rulesHeading: '⚠️ Important Rules:',
+                    rules: [
+                        'Complete each level in order - no skipping!',
+                        'Get teacher approval before moving to the next level',
+                        "Use power-ups strategically - they're limited!",
+                        'Hints per level - use them wisely!',
+                        'Have Photoshop open and ready to work!'
+                    ],
+                    begin: 'Begin the Escape Room',
+                    toggleLabel: 'VI'
+                },
+                vi: {
+                    title: 'The Great Heist',
+                    subtitle: 'Thử thách Photoshop căng thẳng',
+                    missionHeading: 'Tóm tắt Nhiệm vụ',
+                    missionBody: 'Chú ý, đội tinh nhuệ! Bạn sắp thực hiện vụ cướp kỹ thuật số táo bạo nhất thế kỷ. Nhiệm vụ của bạn: xâm nhập kho thiết kế bảo mật cao và hoàn thành 5 thao tác Photoshop quan trọng. Hãy làm nhanh, tỉnh táo và dùng Power‑Up thật khôn ngoan để vượt đối thủ!',
+                    stats: {
+                        duration: 'Thời lượng: ~75 phút',
+                        team: 'Hoạt động theo nhóm',
+                        levels: 'Hoàn thành 5 màn chơi',
+                        powerups: 'Có Power‑Up hỗ trợ'
+                    },
+                    powerUpsHeading: '⚡ Power‑Up bạn sẽ có:',
+                    pu: {
+                        timeFreeze: 'Đóng băng thời gian (x1)',
+                        timeFreezeDesc: 'Đóng băng một nhóm khác trong 2 phút - giáo viên khóa máy của họ',
+                        hint: 'Gợi ý (x10)',
+                        hintDesc: 'Hiện mẹo hữu ích - tối đa 3 gợi ý mỗi màn',
+                        steal: 'Mượn người chơi (x1)',
+                        stealDesc: 'Mượn một người chơi từ nhóm khác trong 2 phút (họ vẫn được thưởng!)',
+                        spy: 'Chế độ do thám (x1)',
+                        spyDesc: 'Quan sát tiến độ của nhóm khác trong 2 phút'
+                    },
+                    enterTeamName: 'Nhập tên đội của bạn:',
+                    placeholder: 'vd: Design Dragons',
+                    rulesHeading: '⚠️ Quy tắc quan trọng:',
+                    rules: [
+                        'Hoàn thành từng màn theo thứ tự - không bỏ qua!',
+                        'Được giáo viên duyệt trước khi sang màn tiếp theo',
+                        'Dùng Power‑Up hợp lý - số lượng có hạn!',
+                        'Gợi ý mỗi màn - dùng khôn ngoan!',
+                        'Mở Photoshop và sẵn sàng làm việc!'
+                    ],
+                    begin: 'Bắt đầu Escape Room',
+                    toggleLabel: 'EN'
+                }
+            };
+            const t = translations[lang];
+
+            if (showInstructions) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-6" style={{
+                        backgroundImage: "linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.65)), url('images/background_board.jpg')",
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center'
+                    }}>
+                        <div className="relative max-w-3xl w-full bg-black/80 rounded-2xl shadow-2xl p-8 border-2 border-yellow-600" style={{boxShadow: '0 0 30px rgba(234, 179, 8, 0.25)'}}>
+                            {/* Language Toggle */}
+                            <button onClick={() => setLang(prev => prev === 'en' ? 'vi' : 'en')} className="absolute top-4 right-4 px-3 py-1 rounded border-2 border-yellow-500 text-yellow-200 font-bold hover:text-black hover:bg-yellow-400 transition" title={lang === 'en' ? 'Switch to Vietnamese' : 'Chuyển sang Tiếng Anh'}>
+                                {t.toggleLabel}
+                            </button>
+                            <div className="text-center mb-8">
+                                <div className="inline-block p-4 rounded-full mb-4 bg-gradient-to-br from-yellow-500 to-amber-600 shadow" style={{boxShadow: '0 0 20px rgba(234,179,8,0.45)'}}>
+                                    <div className="w-12 h-12 text-white flex items-center justify-center">
+                                        <Lock />
+                                    </div>
+                                </div>
+                                <h1 className="text-4xl font-extrabold text-yellow-300 mb-2" style={{textShadow: '0 0 10px rgba(234,179,8,0.5)'}}>{t.title}</h1>
+                                <p className="text-yellow-200/90 text-lg">{t.subtitle}</p>
+                            </div>
+
+                            <div className="rounded-lg p-6 mb-6 border-2 border-yellow-500 bg-black/60" style={{boxShadow: '0 0 16px rgba(234,179,8,0.2)'}}>
+                                <h2 className="text-2xl font-extrabold text-yellow-300 mb-4">{t.missionHeading}</h2>
+                                <p className="text-yellow-100 mb-4 font-medium">{t.missionBody}</p>
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                    <div className="flex items-center text-yellow-200 font-medium">
+                                        <div className="w-5 h-5 mr-2 text-yellow-400"><Clock /></div>
+                                        <span>{t.stats.duration}</span>
+                                    </div>
+                                    <div className="flex items-center text-yellow-200 font-medium">
+                                        <div className="w-5 h-5 mr-2 text-yellow-400"><Users /></div>
+                                        <span>{t.stats.team}</span>
+                                    </div>
+                                    <div className="flex items-center text-yellow-200 font-medium">
+                                        <div className="w-5 h-5 mr-2 text-yellow-400"><Award /></div>
+                                        <span>{t.stats.levels}</span>
+                                    </div>
+                                    <div className="flex items-center text-yellow-200 font-medium">
+                                        <div className="w-5 h-5 mr-2 text-yellow-400"><Zap /></div>
+                                        <span>{t.stats.powerups}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="rounded-lg p-6 mb-6 border-2 border-yellow-600 bg-black/60" style={{boxShadow: '0 0 16px rgba(234,179,8,0.2)'}}>
+                                <h3 className="text-yellow-300 font-bold text-xl mb-4">{t.powerUpsHeading}</h3>
+                                <div className="space-y-3">
+                                    <div className="flex items-start power-up-container transition-all duration-300 hover:scale-105">
+                                        <div className="w-8 h-8 mr-3 text-amber-300 bg-amber-400/15 rounded-full p-1 flex-shrink-0 power-up-icon" style={{filter: 'drop-shadow(0 0 6px rgba(234,179,8,0.75))'}}><Snowflake /></div>
+                                        <div>
+                                            <p className="text-yellow-100 font-semibold">{t.pu.timeFreeze}</p>
+                                            <p className="text-yellow-200 text-sm">{t.pu.timeFreezeDesc}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start power-up-container transition-all duration-300 hover:scale-105">
+                                        <div className="w-8 h-8 mr-3 text-amber-300 bg-amber-400/15 rounded-full p-1 flex-shrink-0 power-up-icon" style={{filter: 'drop-shadow(0 0 6px rgba(234,179,8,0.75))'}}><Lightbulb /></div>
+                                        <div>
+                                            <p className="text-yellow-100 font-semibold">{t.pu.hint}</p>
+                                            <p className="text-yellow-200 text-sm">{t.pu.hintDesc}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start power-up-container transition-all duration-300 hover:scale-105">
+                                        <div className="w-8 h-8 mr-3 text-amber-300 bg-amber-400/15 rounded-full p-1 flex-shrink-0 power-up-icon" style={{filter: 'drop-shadow(0 0 6px rgba(234,179,8,0.75))'}}><Users /></div>
+                                        <div>
+                                            <p className="text-yellow-100 font-semibold">{t.pu.steal}</p>
+                                            <p className="text-yellow-200 text-sm">{t.pu.stealDesc}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start power-up-container transition-all duration-300 hover:scale-105">
+                                        <div className="w-8 h-8 mr-3 text-amber-300 bg-amber-400/15 rounded-full p-1 flex-shrink-0 power-up-icon" style={{filter: 'drop-shadow(0 0 6px rgba(234,179,8,0.75))'}}><Camera /></div>
+                                        <div>
+                                            <p className="text-yellow-100 font-semibold">{t.pu.spy}</p>
+                                            <p className="text-yellow-200 text-sm">{t.pu.spyDesc}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="mb-6">
+                                <label className="block text-yellow-200 font-semibold mb-2">{t.enterTeamName}</label>
+                                <input
+                                    type="text"
+                                    value={teamName}
+                                    onChange={(e) => setTeamName(e.target.value)}
+                                    placeholder={t.placeholder}
+                                    className="w-full px-4 py-3 bg-gray-800 text-yellow-100 placeholder-yellow-200/60 rounded-lg border border-yellow-600 focus:outline-none focus:border-amber-400"
+                                />
+                            </div>
+
+                            <div className="rounded-lg p-6 mb-6 border-2 border-yellow-500 bg-black/60" style={{boxShadow: '0 0 16px rgba(234,179,8,0.2)'}}>
+                                <h3 className="text-yellow-300 font-bold mb-2 text-xl">{t.rulesHeading}</h3>
+                                <ul className="text-yellow-100 text-sm space-y-2 font-medium">
+                                    <li className="flex items-center">
+                                        <span className="mr-2 text-yellow-400">•</span>
+                                        {t.rules[0]}
+                                    </li>
+                                    <li className="flex items-center">
+                                        <span className="mr-2 text-yellow-400">•</span>
+                                        {t.rules[1]}
+                                    </li>
+                                    <li className="flex items-center">
+                                        <span className="mr-2 text-yellow-400">•</span>
+                                        {t.rules[2]}
+                                    </li>
+                                    <li className="flex items-center">
+                                        <span className="mr-2 text-yellow-400">•</span>
+                                        {t.rules[3]}
+                                    </li>
+                                    <li className="flex items-center">
+                                        <span className="mr-2 text-yellow-400">•</span>
+                                        {t.rules[4]}
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <button
+                                onClick={startEscapeRoom}
+                                disabled={!teamName.trim()}
+                                className="w-full bg-gradient-to-r from-yellow-600 to-amber-600 text-black font-extrabold py-4 rounded-lg border-2 border-yellow-500 hover:from-yellow-500 hover:to-amber-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-105 shadow-lg"
+                                style={{boxShadow: '0 0 20px rgba(234,179,8,0.35)'}}
+                            >
+                                {t.begin}
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (showVictory) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-6">
+                        <div className="max-w-3xl w-full bg-gray-800 bg-opacity-60 rounded-2xl shadow-2xl p-8 border border-green-500">
+                            <div className="text-center">
+                                <div className="inline-block p-4 bg-green-600 rounded-full mb-4 animate-bounce">
+                                    <div className="w-16 h-16 text-white flex items-center justify-center">
+                                        <Unlock />
+                                    </div>
+                                </div>
+                                <h1 className="text-5xl font-bold text-white mb-4">🎉 ESCAPE SUCCESSFUL! 🎉</h1>
+                                <p className="text-green-300 text-xl mb-6">Team {teamName} has broken free from the Design Lab!</p>
+                                
+                                <div className="bg-gray-900 rounded-lg p-6 mb-6 border border-green-600">
+                                    <h2 className="text-2xl font-bold text-white mb-4">Final Stats:</h2>
+                                    <p className="text-gray-300">Your completion time: <span className="text-green-400 font-bold">{formatTime(elapsedTime)}</span></p>
+                                    <p className="text-gray-300">Hints used: <span className="text-green-400 font-bold">{10 - powerUps.hint}/10</span></p>
+                                </div>
+
+                                <div className="bg-blue-900 border border-blue-600 rounded-lg p-6 mb-6">
+                                    <h3 className="text-blue-300 font-bold text-xl mb-4">📋 Post-Activity Tasks:</h3>
+                                    <div className="text-left text-blue-200 space-y-3">
+                                        <div>
+                                            <h4 className="font-semibold text-white mb-2">1️⃣ Copy the Output:</h4>
+                                            <p className="text-sm mb-2">Upload these files to the class folder:</p>
+                                            <ul className="text-sm space-y-1 ml-4">
+                                                <li>• G11_{teamName}_EscapeRoom_Final.psd</li>
+                                                <li>• G11_{teamName}_EscapeRoom_Final.jpg</li>
+                                            </ul>
+                                            <p className="text-sm mt-2">Include a short description: tools used, what you learned, and your design message.</p>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold text-white mb-2">2️⃣ Name the Tool:</h4>
+                                            <p className="text-sm">Get ready for the teacher's quiz to identify Photoshop tools and techniques!</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg p-6">
+                                    <h3 className="text-white font-bold text-xl mb-2">Skills Mastered Today:</h3>
+                                    <div className="grid grid-cols-2 gap-3 text-white">
+                                        <div className="flex items-center">
+                                            <div className="w-5 h-5 mr-2"><CheckCircle /></div>
+                                            <span>File Format Solutions</span>
+                                        </div>
+                                        <div className="flex items-center">
+                                            <div className="w-5 h-5 mr-2"><CheckCircle /></div>
+                                            <span>Selection Tools</span>
+                                        </div>
+                                        <div className="flex items-center">
+                                            <div className="w-5 h-5 mr-2"><CheckCircle /></div>
+                                            <span>Layer Blending</span>
+                                        </div>
+                                        <div className="flex items-center">
+                                            <div className="w-5 h-5 mr-2"><CheckCircle /></div>
+                                            <span>Color Adjustment</span>
+                                        </div>
+                                        <div className="flex items-center">
+                                            <div className="w-5 h-5 mr-2"><CheckCircle /></div>
+                                            <span>Typography & Effects</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {/* Hint Modal Overlay */}
+                        {revealedHints.length > 0 && (
+                            <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center">
+                                <div className="bg-yellow-900 rounded-lg p-6 max-w-lg w-full mx-4 shadow-2xl border-2 border-yellow-500">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="text-yellow-300 font-bold text-xl">💡 Hint ({revealedHints.length}/3)</h3>
+                                        <button onClick={() => setRevealedHints([])} className="text-yellow-200 font-bold">Close</button>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {revealedHints.map((hintIndex) => (
+                                            <div key={hintIndex} className="bg-yellow-800 p-3 rounded-lg">
+                                                <p className="text-yellow-100 font-semibold">{level.hints[hintIndex]}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            }
+
+            const level = levels[currentLevel];
+            const LevelIcon = level.icon;
+            
+            const levelBackgrounds = [
+                'from-gray-900 via-indigo-900 to-blue-900',
+                'from-gray-900 via-blue-900 to-cyan-900',
+                'from-gray-900 via-purple-900 to-pink-900',
+                'from-gray-900 via-orange-900 to-red-900',
+                'from-gray-900 via-green-900 to-emerald-900'
+            ];
+            
+            const levelPatterns = ['🔷', '🔵', '🟣', '🔴', '🟢'];
+            
+            const isFrozen = frozenUntil > Date.now();
+
+            return (
+                <div className="min-h-screen p-6">
+                    {isFrozen && (
+                        <div className="fixed top-0 left-0 w-full h-full bg-blue-500 bg-opacity-20 pointer-events-none z-40 flex items-center justify-center">
+                            <div className="text-6xl animate-pulse">🧊 FROZEN! 🧊</div>
+                        </div>
+                    )}
+                    
+                    <div className="max-w-7xl mx-auto">
+                        {/* Top info bar removed: team name, time elapsed, and progress */}
+                        
+                        <div className="bg-gray-800 bg-opacity-60 rounded-lg p-4 mb-6 border-2 shadow-xl" style={{borderColor: currentLevel === 0 ? '#6366f1' : currentLevel === 1 ? '#3b82f6' : currentLevel === 2 ? '#a855f7' : currentLevel === 3 ? '#064e3b' : currentLevel === 4 ? '#ea580c' : '#10b981'}}>
+                            <h3 className="text-white font-bold text-lg mb-3">⚡ Power-Ups Available:</h3>
+                            <div className="grid grid-cols-2 gap-3">
+                                <button
+                                    onClick={() => usePowerUp('timeFreeze')}
+                                    disabled={powerUps.timeFreeze <= 0}
+                                    className="bg-cyan-700 text-white p-3 rounded-lg hover:bg-cyan-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all transform hover:scale-105"
+                                >
+                                    <div className="flex items-center justify-center gap-2 mb-1">
+                                        <Snowflake />
+                                        <span className="font-bold">Time Freeze</span>
+                                    </div>
+                                    <p className="text-xs">Remaining: {powerUps.timeFreeze}</p>
+                                </button>
+                                
+                                <button
+                                    onClick={() => usePowerUp('hint')}
+                                    disabled={powerUps.hint <= 0 || hintsUsedThisLevel >= 3}
+                                    className="bg-yellow-700 text-white p-3 rounded-lg hover:bg-yellow-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all transform hover:scale-105"
+                                >
+                                    <div className="flex items-center justify-center gap-2 mb-1">
+                                        <Lightbulb />
+                                        <span className="font-bold">Hint ({hintsUsedThisLevel}/3)</span>
+                                    </div>
+                                    <p className="text-xs">Remaining: {powerUps.hint}</p>
+                                </button>
+                                
+                                <button
+                                    onClick={() => usePowerUp('stealPlayer')}
+                                    disabled={powerUps.stealPlayer <= 0}
+                                    className="bg-green-700 text-white p-3 rounded-lg hover:bg-green-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all transform hover:scale-105"
+                                >
+                                    <div className="flex items-center justify-center gap-2 mb-1">
+                                        <Users />
+                                        <span className="font-bold">Steal Player</span>
+                                    </div>
+                                    <p className="text-xs">Remaining: {powerUps.stealPlayer}</p>
+                                </button>
+                                
+                                <button
+                                    onClick={() => usePowerUp('spy')}
+                                    disabled={powerUps.spy <= 0}
+                                    className="bg-purple-700 text-white p-3 rounded-lg hover:bg-purple-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all transform hover:scale-105"
+                                >
+                                    <div className="flex items-center justify-center gap-2 mb-1">
+                                        <Camera />
+                                        <span className="font-bold">Spy Mode</span>
+                                    </div>
+                                    <p className="text-xs">Remaining: {powerUps.spy}</p>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-gray-800 bg-opacity-60 rounded-lg p-6 mb-6 border-2 shadow-xl" style={{borderColor: currentLevel === 0 ? '#6366f1' : currentLevel === 1 ? '#3b82f6' : currentLevel === 2 ? '#a855f7' : currentLevel === 3 ? '#064e3b' : currentLevel === 4 ? '#ea580c' : '#10b981'}}>
+                            <div className="flex justify-between items-center">
+                                {levels.map((lvl, idx) => {
+                                    const Icon = lvl.icon;
+                                    return (
+                                        <div key={idx} className="flex items-center flex-1">
+                                            <div className={`relative flex flex-col items-center ${idx <= currentLevel ? 'opacity-100' : 'opacity-40'}`}>
+                                                <div className={`w-16 h-16 rounded-full flex items-center justify-center ${
+                                                    completedLevels[idx] 
+                                                        ? 'bg-green-600' 
+                                                        : idx === currentLevel 
+                                                        ? `bg-gradient-to-r ${lvl.color}` 
+                                                        : 'bg-gray-700'
+                                                }`}>
+                                                    {completedLevels[idx] ? (
+                                                        <div className="w-8 h-8 text-white">{idx === 0 ? <Disappear /> : <Icon />}</div>
+                                                    ) : (
+                                                        <div className="w-8 h-8 text-white"><Icon /></div>
+                                                    )}
+                                                </div>
+                                                <p className="text-white text-xs mt-2 text-center font-semibold">{lvl.title}</p>
+                                            </div>
+                                            {idx < levels.length - 1 && (
+                                                <div className={`flex-1 h-1 mx-2 ${completedLevels[idx] ? 'bg-green-600' : 'bg-gray-700'}`} />
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div className="space-y-6">
+                                <div className={`bg-gradient-to-r ${level.color} rounded-lg p-6 text-white transform transition-transform hover:scale-105 shadow-xl`}>
+                                    <div className="flex items-center mb-4">
+                                        <div className="w-10 h-10 mr-3"><LevelIcon /></div>
+                                        <div>
+                                            <h2 className="text-3xl font-bold">{level.title}</h2>
+                                            <p className="text-sm opacity-90">Level {level.id} of 6</p>
+                                        </div>
+                                    </div>
+                                    <p className="text-lg font-semibold mb-2">Skill Focus: {level.skill}</p>
+                                    <p className="text-lg">{level.task}</p>
+                                </div>
+
+                                <div className="rounded-lg p-6 border-2 transform transition-transform hover:scale-105 shadow-lg" style={{
+                                    backgroundColor: currentLevel === 0 ? '#f3e8ff' : currentLevel === 1 ? '#eff6ff' : currentLevel === 2 ? '#fef2f2' : currentLevel === 3 ? '#f0fdf4' : currentLevel === 4 ? '#ffffff' : '#1f2937',
+                                    borderColor: currentLevel === 0 ? '#9333ea' : currentLevel === 1 ? '#2563eb' : currentLevel === 2 ? '#dc2626' : currentLevel === 3 ? '#16a34a' : currentLevel === 4 ? '#6b7280' : '#a855f7',
+                                    opacity: currentLevel === 0 ? 1 : currentLevel === 1 ? 1 : currentLevel === 2 ? 1 : currentLevel === 3 ? 1 : currentLevel === 4 ? 1 : 0.5
+                                }}>
+                                    <h3 className="font-bold text-xl mb-4" style={{color: currentLevel === 0 ? '#581c87' : currentLevel === 1 ? '#1e3a8a' : currentLevel === 2 ? '#991b1b' : currentLevel === 3 ? '#166534' : currentLevel === 4 ? '#111827' : '#ffffff'}}>📋 Instructions:</h3>
+                                    <ol className="space-y-2">
+                                        {level.instructions.map((instruction, idx) => (
+                                            <li key={idx} style={{color: currentLevel === 0 ? '#6b21a8' : currentLevel === 1 ? '#1e40af' : currentLevel === 2 ? '#b91c1c' : currentLevel === 3 ? '#15803d' : currentLevel === 4 ? '#374151' : '#d1d5db'}}>
+                                                <span className="font-bold" style={{color: currentLevel === 0 ? '#9333ea' : currentLevel === 1 ? '#3b82f6' : currentLevel === 2 ? '#dc2626' : currentLevel === 3 ? '#16a34a' : currentLevel === 4 ? '#6b7280' : '#34d399'}}>{idx + 1}.</span> {instruction}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </div>
+
+                                <div className="rounded-lg p-6 border-2 shadow-lg transform transition-transform hover:scale-105" style={{
+                                    backgroundColor: currentLevel === 0 ? '#f3e8ff' : currentLevel === 1 ? '#eff6ff' : currentLevel === 2 ? '#fef2f2' : currentLevel === 3 ? '#f0fdf4' : currentLevel === 4 ? '#ffffff' : '#ffffff',
+                                    borderColor: currentLevel === 0 ? '#9333ea' : currentLevel === 1 ? '#2563eb' : currentLevel === 2 ? '#dc2626' : currentLevel === 3 ? '#16a34a' : currentLevel === 4 ? '#6b7280' : '#10b981'
+                                }}>
+                                    <h3 className="font-bold text-xl mb-4" style={{color: currentLevel === 0 ? '#581c87' : currentLevel === 1 ? '#1e3a8a' : currentLevel === 2 ? '#991b1b' : currentLevel === 3 ? '#166534' : currentLevel === 4 ? '#111827' : '#111827'}}>🛠️ Tools You'll Use:</h3>
+                                    <div className="flex flex-wrap gap-2">
+                                        {level.tools.map((tool, idx) => (
+                                            <span key={idx} className="px-3 py-2 rounded-md text-sm font-semibold shadow-sm" style={{
+                                                backgroundColor: currentLevel === 0 ? '#9333ea' : currentLevel === 1 ? '#2563eb' : currentLevel === 2 ? '#dc2626' : currentLevel === 3 ? '#16a34a' : currentLevel === 4 ? '#6b7280' : '#064e3b',
+                                                color: currentLevel === 0 ? '#ffffff' : currentLevel === 1 ? '#ffffff' : currentLevel === 2 ? '#ffffff' : currentLevel === 3 ? '#ffffff' : currentLevel === 4 ? '#ffffff' : '#a7f3d0',
+                                                border: currentLevel === 0 ? '1px solid #7e22ce' : currentLevel === 1 ? '1px solid #1d4ed8' : currentLevel === 2 ? '1px solid #b91c1c' : currentLevel === 3 ? '1px solid #15803d' : currentLevel === 4 ? '1px solid #4b5563' : 'none'
+                                            }}>
+                                                {tool}
+                                            </span>
+                                        ))}
+                                    </div>
+
+                                    {/* Upload block removed here to avoid duplicate; per-level upload for Level 2 is placed below (separate section) */}
+                                </div>
+                                
+                                {currentLevel > 0 && currentLevel !== 1 && currentLevel !== 2 && currentLevel !== 3 && currentLevel !== 4 && (
+                                    <div className="bg-indigo-900 border-2 border-indigo-500 rounded-lg p-6 shadow-xl transform transition-transform hover:scale-105">
+                                        <h3 className="text-indigo-300 font-bold text-2xl mb-4"> Download Files</h3>
+                                        <p className="text-indigo-200 mb-4 text-base">Download the required files for this level from Google Drive:</p>
+                                        <a
+                                            href={GOOGLE_DRIVE_DOWNLOAD_LINK}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="block w-full bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 transition-all text-center shadow-lg"
+                                        >
+                                            📂 Download Level Files
+                                        </a>
+                                    </div>
+                                )}
+
+                                {/* Level 3 media moved to the Challenge/right column to match Level 1 layout */}
+
+                                {/* Level 2 per-level Upload and Approval placed below the Tools container */}
+                                {currentLevel === 1 && (
+                                    <div className="bg-blue-50 rounded-lg p-6 border-2 shadow-inner mt-4" style={{borderColor: '#2563eb'}}>
+                                        <h4 className="font-bold text-2xl mb-2" style={{color: '#1e3a8a'}}>📤 Upload Your Work (Level 2)</h4>
+                                        <p className="text-base mb-2" style={{color: '#1e40af'}}>Upload your completed Level 2 file here for teacher review before unlocking the next level.</p>
+                                        <p className="font-mono text-sm mb-3 p-2 rounded" style={{color: '#1e3a8a', backgroundColor: '#eff6ff'}}>{teamName}_Level{level.id}_{level.title.replace(/\s+/g, '')}.png</p>
+                                        <a href={GOOGLE_DRIVE_UPLOAD_LINKS[currentLevel]} target="_blank" rel="noopener noreferrer" className="inline-block bg-blue-600 text-white font-bold py-2 px-4 rounded hover:bg-blue-700">📁 Upload to Google Drive</a>
+                                    </div>
+                                )}
+
+                                {currentLevel === 1 && (
+                                    <div className="border-2 rounded-lg p-6 mt-4 shadow-xl" style={{backgroundColor: '#eff6ff', borderColor: '#2563eb'}}>
+                                        <div className="flex items-center mb-3">
+                                            <div className="w-8 h-8 mr-3 rounded-full flex items-center justify-center" style={{backgroundColor: '#10b981'}}>✅</div>
+                                            <h4 className="font-bold text-2xl" style={{color: '#1e3a8a'}}>Ready to Continue?</h4>
+                                        </div>
+                                        <p className="text-base mb-4" style={{color: '#1e40af'}}>Have your teacher check your work before proceeding to the next level.</p>
+                                        <button onClick={() => completeLevel(1)} className="w-full bg-green-600 text-white font-bold py-3 rounded hover:bg-green-700">Teacher Approved - Next Level →</button>
+                                    </div>
+                                )}
+
+                                {currentLevel === 2 && (
+                                    <div className="bg-red-50 rounded-lg p-6 border-2 shadow-inner mt-4" style={{borderColor: '#dc2626'}}>
+                                        <h4 className="font-bold text-2xl mb-2" style={{color: '#991b1b'}}>📤 Upload Your Work (Level 3)</h4>
+                                        <p className="text-base mb-2" style={{color: '#b91c1c'}}>Upload your completed Level 3 file here for teacher review before unlocking the next level.</p>
+                                        <p className="font-mono text-sm mb-3 p-2 rounded" style={{color: '#991b1b', backgroundColor: '#fef2f2'}}>{teamName}_Level{level.id}_{level.title.replace(/\s+/g, '')}.png</p>
+                                        <a href={GOOGLE_DRIVE_UPLOAD_LINKS[currentLevel]} target="_blank" rel="noopener noreferrer" className="inline-block bg-red-600 text-white font-bold py-2 px-4 rounded hover:bg-red-700">📁 Upload to Google Drive</a>
+                                    </div>
+                                )}
+
+                                {currentLevel === 4 && (
+                                    <div className="rounded-lg p-6 border-2 shadow-inner mt-4" style={{backgroundColor: '#ffffff', borderColor: '#6b7280'}}>
+                                        <h4 className="font-bold text-2xl mb-2" style={{color: '#111827'}}>📤 Upload Your Work (Level 5)</h4>
+                                        <p className="text-base mb-2" style={{color: '#374151'}}>Upload your completed Level 5 files here for teacher review before unlocking the next level.</p>
+                                        <p className="font-mono text-sm mb-3 p-2 rounded" style={{color: '#111827', backgroundColor: '#f9fafb'}}>{teamName}_Level{level.id}_{level.title.replace(/\s+/g, '')}.jpg</p>
+                                        <a href={GOOGLE_DRIVE_UPLOAD_LINKS[currentLevel]} target="_blank" rel="noopener noreferrer" className="inline-block text-white font-bold py-2 px-4 rounded" style={{backgroundColor: '#6b7280'}} onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#4b5563'} onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#6b7280'}>📁 Upload to Google Drive</a>
+                                    </div>
+                                )}
+
+                                {/* Level 1 per-level Upload and Approval placed below the Tools container (moved from right column) */}
+                                {currentLevel === 0 && (
+                                    <div className="bg-purple-50 rounded-lg p-6 border-2 shadow-inner mt-4" style={{borderColor: '#9333ea'}}>
+                                        <h4 className="font-bold text-2xl mb-2" style={{color: '#581c87'}}>📤 Upload Your Work (Level 1)</h4>
+                                        <p className="text-base mb-2" style={{color: '#6b21a8'}}>Upload your completed Level 1 file here for teacher review before unlocking the next level.</p>
+                                        <p className="font-mono text-sm mb-3 p-2 rounded" style={{color: '#581c87', backgroundColor: '#faf5ff'}}>{teamName}_Level{level.id}_{level.title.replace(/\s+/g, '')}.png</p>
+                                        <a href={GOOGLE_DRIVE_UPLOAD_LINKS[currentLevel]} target="_blank" rel="noopener noreferrer" className="inline-block bg-purple-600 text-white font-bold py-2 px-4 rounded hover:bg-purple-700">📁 Upload to Google Drive</a>
+                                    </div>
+                                )}
+
+                                {currentLevel === 0 && (
+                                    <div className="border-2 rounded-lg p-6 mt-4 shadow-xl" style={{backgroundColor: '#f3e8ff', borderColor: '#9333ea'}}>
+                                        <div className="flex items-center mb-3">
+                                            <div className="w-8 h-8 mr-3 rounded-full flex items-center justify-center" style={{backgroundColor: '#10b981'}}>✅</div>
+                                            <h4 className="font-bold text-2xl" style={{color: '#581c87'}}>Ready to Continue?</h4>
+                                        </div>
+                                        <p className="text-base mb-4" style={{color: '#6b21a8'}}>Have your teacher check your work before proceeding to the next level.</p>
+                                        <button onClick={() => completeLevel(0)} className="w-full bg-green-600 text-white font-bold py-3 rounded hover:bg-green-700">Teacher Approved - Next Level →</button>
+                                    </div>
+                                )}
+
+                                {currentLevel === 2 && (
+                                    <div className="border-2 rounded-lg p-6 mt-4 shadow-xl" style={{backgroundColor: '#fef2f2', borderColor: '#dc2626'}}>
+                                        <div className="flex items-center mb-3">
+                                            <div className="w-8 h-8 mr-3 rounded-full flex items-center justify-center" style={{backgroundColor: '#10b981'}}>✅</div>
+                                            <h4 className="font-bold text-2xl" style={{color: '#991b1b'}}>Ready to Continue?</h4>
+                                        </div>
+                                        <p className="text-base mb-4" style={{color: '#b91c1c'}}>Have your teacher check your work before proceeding to the next level.</p>
+                                        <button onClick={() => completeLevel(2)} className="w-full bg-green-600 text-white font-bold py-3 rounded hover:bg-green-700">Teacher Approved - Next Level →</button>
+                                    </div>
+                                )}
+
+                                {currentLevel === 3 && (
+                                    <div className="border-2 rounded-lg p-6 mt-4 shadow-xl" style={{backgroundColor: '#dcfce7', borderColor: '#16a34a'}}>
+                                        <div className="flex items-center mb-3">
+                                            <div className="w-8 h-8 mr-3 rounded-full flex items-center justify-center" style={{backgroundColor: '#10b981'}}>✅</div>
+                                            <h4 className="font-bold text-2xl" style={{color: '#166534'}}>Ready to Continue?</h4>
+                                        </div>
+                                        <p className="text-base mb-4" style={{color: '#15803d'}}>Have your teacher check your work before proceeding to the next level.</p>
+                                        <button onClick={() => completeLevel(3)} className="w-full bg-red-600 text-white font-bold py-3 rounded hover:bg-red-700">Teacher Approved - Next Level →</button>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="space-y-6">
+                                <div className="border-2 rounded-lg p-6 shadow-xl transform transition-transform hover:scale-105 mb-6" style={{
+                                    backgroundColor: currentLevel === 0 ? '#faf5ff' : currentLevel === 1 ? '#eff6ff' : currentLevel === 2 ? '#fef2f2' : currentLevel === 3 ? '#f0fdf4' : currentLevel === 4 ? '#ffffff' : '#7f1d1d',
+                                    borderColor: currentLevel === 0 ? '#9333ea' : currentLevel === 1 ? '#2563eb' : currentLevel === 2 ? '#dc2626' : currentLevel === 3 ? '#16a34a' : currentLevel === 4 ? '#6b7280' : '#dc2626'
+                                }}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: currentLevel === 0 ? '#581c87' : currentLevel === 1 ? '#1e3a8a' : currentLevel === 2 ? '#991b1b' : currentLevel === 3 ? '#166534' : currentLevel === 4 ? '#111827' : '#fca5a5'}}>🎯 CHALLENGE:</h3>
+                                            <p className="text-base font-semibold uppercase tracking-wide" style={{color: currentLevel === 0 ? '#6b21a8' : currentLevel === 1 ? '#1e40af' : currentLevel === 2 ? '#b91c1c' : currentLevel === 3 ? '#15803d' : currentLevel === 4 ? '#374151' : '#fecaca'}}>{level.challenge}</p>
+                                            {currentLevel === 3 && (
+                                                <div className="mt-4 rounded-lg p-4 border-2" style={{backgroundColor: '#dcfce7', borderColor: '#16a34a'}}>
+                                                    <h4 className="font-bold text-2xl mb-2" style={{color: '#166534'}}>📥 Download PSD</h4>
+                                                    <p className="text-base mb-2" style={{color: '#15803d'}}>Download the PSD file for this level to complete the task in Photoshop.</p>
+                                                    <a href="images/Task4_Wanted.psd" download className="inline-block text-white font-bold py-2 px-4 rounded" style={{backgroundColor: '#16a34a'}} onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#15803d'} onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#16a34a'}>⬇️ Download Task4_Wanted.psd</a>
+                                                </div>
+                                            )}
+                                            {currentLevel === 4 && (
+                                                <div className="mt-4 rounded-lg p-4 border-2" style={{backgroundColor: '#f9fafb', borderColor: '#6b7280'}}>
+                                                    <h4 className="font-bold text-2xl mb-2" style={{color: '#111827'}}>📥 Download RAR</h4>
+                                                    <p className="text-base mb-2" style={{color: '#374151'}}>Download the RAR file for this level to complete the task in Photoshop.</p>
+                                                    <a href="images/passport/passport.rar" download className="inline-block text-white font-bold py-2 px-4 rounded" style={{backgroundColor: '#374151'}} onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#111827'} onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#374151'}>⬇️ Download passport.rar</a>
+                                                </div>
+                                            )}
+
+                                        </div>
+
+                                {currentLevel === 0 && level.image && (
+                                    <div className="space-y-4">
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg overflow-hidden border-2 shadow-lg transform transition-transform hover:scale-105 relative" style={{borderColor: '#9333ea'}}>
+                                            <div className="absolute top-3 left-3 text-white px-3 py-1 rounded-full font-semibold text-xl" style={{backgroundColor: '#9333ea'}}>🎯 CHALLENGE IMAGE</div>
+                                            <img
+                                                src={level.image}
+                                                alt="Level 1 Challenge"
+                                                className="w-full block object-contain"
+                                                style={{maxHeight: '28rem'}}
+                                            />
+                                        </div>
+
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg p-6 shadow-lg transform transition-transform hover:scale-105 border-2" style={{borderColor: '#9333ea'}}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: '#c084fc'}}>✨ Sample Output</h3>
+                                            <p className="mb-4 text-base" style={{color: '#e9d5ff'}}>Reference GIF showing the desired result.</p>
+                                            <div className="flex items-center justify-center">
+                                                <img src="images/task1_output.gif" alt="Task 1 Sample Output" className="w-full rounded-lg shadow-lg max-h-96 object-contain" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Level-specific media: stacked Task Image then Sample Output for Level 2 */}
+                                {currentLevel === 1 && (
+                                    <div className="space-y-4">
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg overflow-hidden border-2 shadow-lg transform transition-transform hover:scale-105 relative" style={{borderColor: '#2563eb'}}>
+                                            <div className="absolute top-3 left-3 text-white px-3 py-1 rounded-full font-semibold text-xl" style={{backgroundColor: '#2563eb'}}>🔑 CHALLENGE IMAGE</div>
+                                            <img src="images/task2_key.png" alt="Task 2 Key" className="w-full block object-contain" style={{maxHeight: '28rem'}} />
+                                        </div>
+
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg p-6 shadow-lg transform transition-transform hover:scale-105 border-2" style={{borderColor: '#2563eb'}}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: '#60a5fa'}}>🚗 Sample Output</h3>
+                                            <p className="mb-4 text-base" style={{color: '#bfdbfe'}}>Reference animation showing the final look to match.</p>
+                                            <div className="flex items-center justify-center">
+                                                <img src="images/task2_output.gif" alt="Task 2 Sample Output" className="w-full rounded-lg shadow-lg max-h-96 object-contain" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Level 3 media: Task Image then Sample Output (green theme) */}
+                                {currentLevel === 2 && (
+                                    <div className="space-y-4">
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg overflow-hidden border-2 shadow-lg transform transition-transform hover:scale-105 relative" style={{borderColor: '#dc2626'}}>
+                                            <div className="absolute top-3 left-3 text-white px-3 py-1 rounded-full font-semibold text-xl" style={{backgroundColor: '#dc2626'}}>🔴 CHALLENGE IMAGE</div>
+                                            <img src="images/task3_redlight.png" alt="Task 3 Key" className="w-full block object-contain" style={{maxHeight: '28rem'}} />
+                                        </div>
+
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg p-6 shadow-lg transform transition-transform hover:scale-105 border-2" style={{borderColor: '#dc2626'}}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: '#f87171'}}>🟢 Sample Output</h3>
+                                            <p className="mb-4 text-base" style={{color: '#fca5a5'}}>Reference animation showing the final look with red elements turned green.</p>
+                                            <div className="flex items-center justify-center">
+                                                <img src="images/task3_output.gif" alt="Task 3 Sample Output" className="w-full rounded-lg shadow-lg max-h-96 object-contain" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {currentLevel === 3 && (
+                                    <div className="space-y-4">
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg overflow-hidden border-2 shadow-lg transform transition-transform hover:scale-105 relative" style={{borderColor: '#16a34a'}}>
+                                            <div className="absolute top-3 left-3 text-white px-3 py-1 rounded-full font-semibold text-xl" style={{backgroundColor: '#16a34a'}}>🎯 CHALLENGE IMAGE</div>
+                                            <img src="images/task4_screenshot.PNG" alt="Task 4 Screenshot" className="w-full block object-contain" style={{maxHeight: '28rem'}} />
+                                        </div>
+
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg p-6 shadow-lg transform transition-transform hover:scale-105 border-2" style={{borderColor: '#16a34a'}}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: '#4ade80'}}>🕵️ Sample Output</h3>
+                                            <p className="mb-4 text-base" style={{color: '#86efac'}}>Reference animation showing the recovered CCTV image revealed.</p>
+                                            <div className="flex items-center justify-center">
+                                                <img src="images/task4_output.gif" alt="Task 4 Sample Output" className="w-full rounded-lg shadow-lg max-h-96 object-contain" />
+                                            </div>
+                                        </div>
+
+                                        
+                                    </div>
+                                )}
+
+                                {currentLevel === 4 && (
+                                    <div className="space-y-4">
+                                        <div className="bg-gray-800 bg-opacity-50 rounded-lg p-6 shadow-lg transform transition-transform hover:scale-105 border-2" style={{borderColor: '#9333ea'}}>
+                                            <h3 className="font-bold text-2xl mb-4" style={{color: '#c084fc'}}>📄 Sample Output</h3>
+                                            <p className="mb-4 text-base" style={{color: '#d8b4fe'}}>Reference animation showing the completed passport design with proper formatting and photo placement.</p>
+                                            <div className="flex items-center justify-center">
+                                                <img src="images/taskpassport_output.gif" alt="Task 5 Sample Output" className="w-full rounded-lg shadow-lg max-h-96 object-contain" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {currentLevel === 4 && (
+                                    <div className="rounded-lg p-6 border-2 shadow-inner mt-4" style={{backgroundColor: '#f9fafb', borderColor: '#6b7280'}}>
+                                        <div className="flex items-center mb-4">
+                                            <div className="w-8 h-8 mr-3 rounded-full flex items-center justify-center" style={{backgroundColor: '#374151'}}>✅</div>
+                                            <h4 className="font-bold text-2xl" style={{color: '#111827'}}>Ready to Continue?</h4>
+                                        </div>
+                                        <p className="text-base mb-4" style={{color: '#374151'}}>Have your teacher check your work before proceeding to the next level.</p>
+                                        <button onClick={() => completeLevel(4)} className="w-full bg-green-600 text-white font-bold py-3 rounded hover:bg-green-700">Teacher Approved - Next Level →</button>
+                                    </div>
+                                )}
+
+                                {/* Level 5 (tools matchup) removed: replaced by external Tool Chase page */}
+                                
+                                {/* Hints are now shown in a modal overlay. The inline hints panel was removed. */}
+
+                                {revealedHints.length > 0 && (
+                                    <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center">
+                                        <div className="bg-yellow-900 rounded-lg p-6 max-w-lg w-full mx-4 shadow-2xl border-2 border-yellow-500">
+                                            <div className="flex justify-between items-center mb-4">
+                                                <h3 className="text-yellow-300 font-bold text-xl">💡 Hint ({revealedHints.length}/3)</h3>
+                                                <button onClick={() => setRevealedHints([])} className="text-yellow-200 font-bold">Close</button>
+                                            </div>
+                                            <div className="space-y-3">
+                                                {revealedHints.map((hintIndex) => (
+                                                    <div key={hintIndex} className="bg-yellow-800 p-3 rounded-lg">
+                                                        <p className="text-yellow-100 font-semibold">{level.hints[hintIndex]}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<PhotoshopEscapeRoom />, document.getElementById('root'));
+    </script>
+</body>
+</html>

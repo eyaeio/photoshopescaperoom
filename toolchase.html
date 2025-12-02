@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grand Theft Aero - Level 6</title>
+  <!-- Tailwind CDN (allowed) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --neon-cyan: #22d3ee;
+      --neon-magenta: #e879f9;
+      --neon-green: #34d399;
+      --neon-yellow: #fde047;
+      --deep-bg: #0b1020;
+    }
+
+    body {
+      min-height: 100vh;
+      background-image: 
+        radial-gradient(1200px 700px at 20% 20%, rgba(34, 211, 238, 0.08), transparent),
+        radial-gradient(1200px 700px at 80% 30%, rgba(232, 121, 249, 0.08), transparent),
+        url('images/bgtask5.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: white;
+      overflow: hidden; /* prevent any page scroll for full-viewport gameplay */
+    }
+
+    .scanlines::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.03),
+        rgba(255,255,255,0.03) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      mix-blend-mode: overlay;
+    }
+
+    .game-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1500px; /* bigger playfield */
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at 70% 30%, rgba(34, 211, 238, 0.12), transparent 60%),
+                  radial-gradient(circle at 20% 70%, rgba(232, 121, 249, 0.12), transparent 60%),
+                  #0b1224;
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.5), inset 0 0 30px rgba(8, 145, 178, 0.25);
+      overflow: hidden;
+      border-radius: 14px;
+      isolation: isolate;
+      transition: opacity 2s ease;
+    }
+    @supports not (aspect-ratio: 16/9) {
+      .game-frame::before {
+        content: "";
+        display: block;
+        padding-top: 56.25%;
+      }
+    }
+
+    #playfield { position: absolute; inset: 0; overflow: hidden; }
+
+    .tool {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+      touch-action: none;
+      filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.6));
+      will-change: transform;
+      cursor: grab;
+      transition: filter 0.15s ease;
+    }
+    .tool:active { cursor: grabbing; }
+    .tool.dragging { filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.9)); z-index: 30; }
+
+    .jet {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      background: radial-gradient(circle at 30% 30%, #ff6b35, #f7931e, #ff4500);
+      border-radius: 50% 10% 50% 10%;
+      cursor: pointer;
+      filter: drop-shadow(0 0 8px rgba(255, 107, 53, 0.8));
+      will-change: transform;
+      transition: filter 0.15s ease, transform 0.15s ease;
+      z-index: 25;
+    }
+    .jet:hover { filter: drop-shadow(0 0 12px rgba(255, 107, 53, 1)); transform: scale(1.1); }
+    .jet::before {
+      content: "🔥";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 24px;
+      animation: flicker 0.5s infinite alternate;
+    }
+    @keyframes flicker {
+      0% { opacity: 0.8; transform: translate(-50%, -50%) scale(0.9); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    .tiny { width: 36px; height: 36px; object-fit: contain; border-radius: 6px; filter: drop-shadow(0 0 4px rgba(232, 121, 249, 0.7)); }
+    .neon-title { text-shadow: 0 0 6px rgba(34, 211, 238, 0.9), 0 0 14px rgba(34, 211, 238, 0.6); letter-spacing: 0.02em; }
+
+    #completeOverlay { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 50; }
+    .grid-overlay { position: absolute; inset: 0; background-size: 40px 40px; background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px); pointer-events: none; }
+
+  .game-frame.fade-out { opacity: 0; pointer-events: none; }
+
+  .drop-target { min-width: 120px; }
+  .drop-target.highlight { box-shadow: 0 0 22px rgba(253, 224, 71, 0.7); border-color: var(--neon-yellow) !important; }
+  .drop-target.filled { border-color: var(--neon-green) !important; box-shadow: 0 0 18px rgba(52, 211, 153, 0.8); background: rgba(52, 211, 153, 0.15) !important; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+    @keyframes panicShake { 0%, 100% { transform: translate(0, 0); } 10% { transform: translate(-2px, -2px); } 20% { transform: translate(2px, -2px); } 30% { transform: translate(-2px, 2px); } 40% { transform: translate(2px, 2px); } 50% { transform: translate(-2px, -2px); } 60% { transform: translate(2px, -2px); } 70% { transform: translate(-2px, 2px); } 80% { transform: translate(2px, 2px); } 90% { transform: translate(-2px, -2px); } }
+    .panic-shake { animation: panicShake 0.3s infinite; }
+
+    /* Floating card animation and neon glow */
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .neon-card {
+      animation: floatCard 3.5s ease-in-out infinite;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .neon-card:hover { transform: scale(1.05); }
+
+    .neon-card[data-color="cyan"] { border-color: var(--neon-cyan); box-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+    .neon-card[data-color="pink"] { border-color: var(--neon-magenta); box-shadow: 0 0 12px rgba(232, 121, 249, 0.35); }
+    .neon-card[data-color="green"] { border-color: var(--neon-green); box-shadow: 0 0 12px rgba(52, 211, 153, 0.35); }
+    .neon-card[data-color="cyan"]:hover { box-shadow: 0 0 18px rgba(34, 211, 238, 0.6); }
+    .neon-card[data-color="pink"]:hover { box-shadow: 0 0 18px rgba(232, 121, 249, 0.6); }
+    .neon-card[data-color="green"]:hover { box-shadow: 0 0 18px rgba(52, 211, 153, 0.6); }
+
+    /* Flip card effect */
+    .flip-card { perspective: 1000px; }
+    .flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.55s ease; }
+    .flip-front, .flip-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .flip-back { transform: rotateY(180deg); }
+    .flip-card:hover .flip-inner { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="relative">
+  <div class="w-full h-screen flex flex-col items-center px-4">
+    <header class="max-w-6xl w-full flex items-center justify-between mb-4">
+      <h1 id="titleText" class="text-2xl md:text-3xl font-extrabold neon-title">Grand Theft Aero - Level 6</h1>
+      <div class="flex items-center gap-3">
+        <div id="score" class="text-cyan-200 font-semibold px-3 py-1 rounded border border-cyan-400/40">Score: 0 / 18</div>
+        <button id="restartTop" class="px-3 py-1 rounded bg-pink-600 hover:bg-pink-500 text-white font-semibold shadow">Restart</button>
+      </div>
+    </header>
+
+    <main class="scanlines game-frame my-auto" style="width: min(92vw, calc((100vh - 120px) * (16 / 9)));">
+      <div class="grid-overlay"></div>
+      <div id="playfield"></div>
+
+      <!-- Start Instructions Overlay -->
+      <div id="startOverlay" class="absolute inset-0 z-40 flex items-center justify-center" style="background: rgba(2,6,23,0.85); backdrop-filter: blur(6px);">
+        <div class="max-w-lg w-[90%] border-2 rounded-xl p-6" style="background: rgba(0,0,0,0.85); border-color: var(--neon-magenta); box-shadow: 0 0 30px rgba(232, 121, 249, 0.3);">
+          <h2 id="startTitle" class="text-2xl font-extrabold text-pink-300 mb-2">Grand Theft Aero - Level 6</h2>
+          <ul class="list-disc list-inside text-cyan-200 text-sm space-y-1 mb-4">
+            <li id="startTip1">Drag each moving tool into its matching labeled box around the edges.</li>
+            <li id="startTip2">Use the filename as your clue for the correct box.</li>
+            <li id="startTip3">You have 1 minute 30 seconds. Finish in time!</li>
+            <li id="startTip4" class="text-red-300">⚠️ Avoid the flame jets! They will remove random completed answers!</li>
+          </ul>
+          <button id="startBtn" class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Start</button>
+        </div>
+      </div>
+
+      <!-- Countdown Overlay -->
+      <div id="countdownOverlay" class="absolute inset-0 z-40 hidden items-center justify-center" style="background: rgba(2,6,23,0.6);">
+        <div id="countdownNumber" class="text-7xl md:text-8xl font-extrabold text-amber-300" style="text-shadow: 0 0 16px rgba(251, 191, 36, 0.8);">3</div>
+      </div>
+
+      <!-- Center Timer -->
+      <div id="centerTimer" class="absolute inset-0 z-30 hidden items-center justify-center pointer-events-none">
+  <div id="centerTimerBadge" class="px-6 py-3 rounded-xl border-2 text-4xl md:text-5xl font-extrabold" style="border-color: var(--neon-cyan); background: rgba(2,6,23,0.55);">1:30</div>
+      </div>
+
+  <!-- Four-sided Labeled Target Boxes -->
+  <div id="targetsTop" class="absolute left-2 right-2 z-20 grid grid-cols-5 gap-2" style="top:8px; height:112px;"></div>
+  <div id="targetsBottom" class="absolute left-2 right-2 z-20 grid grid-cols-5 gap-2" style="bottom:8px; height:112px;"></div>
+  <div id="targetsLeft" class="absolute z-20 grid grid-rows-4 gap-2" style="top:128px; bottom:128px; left:8px; width:160px;"></div>
+  <div id="targetsRight" class="absolute z-20 grid grid-rows-4 gap-2" style="top:128px; bottom:128px; right:8px; width:160px;"></div>
+
+      <!-- Mission Complete Overlay -->
+      <div id="completeOverlay" class="flex">
+        <div class="text-center p-6 rounded-xl border-2" style="border-color: var(--neon-green); background: rgba(2,6,23,0.75); box-shadow: 0 0 30px rgba(34, 197, 94, 0.5)">
+          <h2 id="missionCompleteTitle" class="text-3xl md:text-4xl font-extrabold text-emerald-300 mb-3">Mission Complete</h2>
+          <p id="missionCompleteDesc" class="text-emerald-200">All tools secured in inventory.</p>
+        </div>
+      </div>
+
+      <!-- Time's Up Overlay -->
+      <div id="failureOverlay" class="absolute inset-0 z-50 hidden items-center justify-center" style="background: rgba(2,6,23,0.85); backdrop-filter: blur(6px);">
+        <div class="text-center p-6 rounded-xl border-2" style="border-color: var(--neon-magenta); background: rgba(2,6,23,0.75); box-shadow: 0 0 30px rgba(239, 68, 68, 0.5)">
+          <h2 class="text-3xl md:text-4xl font-extrabold text-red-300 mb-3">Time's Up!</h2>
+          <p class="text-red-200 mb-4">You didn't make it in time! Try again!</p>
+          <button id="tryAgainBtn" class="px-4 py-2 rounded bg-pink-600 hover:bg-pink-500 text-white font-bold">Try Again</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="max-w-6xl w-full mt-2 text-xs text-cyan-200/70 hidden md:block">
+      Tip: Drag moving tools into the matching labeled boxes. The file name is your clue!
+    </footer>
+  </div>
+
+  <script>
+    // --- Configuration ---
+    /**
+     * Source file names for each of the 18 Photoshop tool icons.  These filenames
+     * correspond to the actual PNGs provided in the `task5.zip` bundle.  When
+     * adding or re‑ordering tools, ensure that the order of entries here
+     * matches the files present in `images/task5/`.  The labels shown in the
+     * UI are derived automatically from these filenames: underscores or
+     * hyphens are replaced with spaces and the words are capitalised.
+     */
+    const TOOL_SOURCES = [
+      'images/task5/pen.png',               // Pen tool
+      'images/task5/quick-selection.png',   // Quick Selection tool
+      'images/task5/spot-healing-brush.png',      // Spot Healing tool
+      'images/task5/type.png',              // Type tool
+      'images/task5/adjustment-layer.png',  // Adjustment Layer
+      'images/task5/blur.png',              // Blur tool
+      'images/task5/brush.png',             // Brush tool
+      'images/task5/clone-stamp.png',       // Clone Stamp tool
+      'images/task5/elliptical-marquee.png', // Elliptical Marquee tool
+      'images/task5/eraser.png',            // Eraser tool
+      'images/task5/eye-dropper.png',       // Eye Dropper tool
+      'images/task5/lasso-tool.png',             // Lasso tool
+      'images/task5/layer-mask.png',        // Layer Mask
+      'images/task5/layer-visibility.png',  // Layer Visibility
+      'images/task5/magic-wand.png',        // Magic Wand tool
+      'images/task5/move.png',              // Move tool
+      'images/task5/new-layer.png',         // New Layer
+      'images/task5/patch-tool.png'              // Patch tool
+    ];
+
+    const state = {
+      tools: [], // {el, x, y, vx, vy, w, h, dragging, collected, label}
+      jets: [], // {el, x, y, vx, vy, w, h}
+      playRect: null,
+      lastTs: 0,
+      collected: 0,
+      total: TOOL_SOURCES.length,
+      running: true,
+      timerSeconds: 90,
+      timerId: null
+    };
+
+    const playfield = document.getElementById('playfield');
+  const targetsTop = document.getElementById('targetsTop');
+  const targetsRight = document.getElementById('targetsRight');
+  const targetsBottom = document.getElementById('targetsBottom');
+  const targetsLeft = document.getElementById('targetsLeft');
+
+  // Adjust playfield insets so tools don't hide under targets
+  // Reserved edge sizes to avoid overlap with side target panels
+  const EDGE_TOP = 128;     // px
+  const EDGE_BOTTOM = 128;  // px
+  const EDGE_LEFT = 176;   // px
+  const EDGE_RIGHT = 176;  // px
+    const scoreEl = document.getElementById('score');
+  const completeOverlay = document.getElementById('completeOverlay');
+  const restartTop = document.getElementById('restartTop');
+  const centerTimer = document.getElementById('centerTimer');
+  const centerTimerBadge = document.getElementById('centerTimerBadge');
+  const startOverlay = document.getElementById('startOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const countdownOverlay = document.getElementById('countdownOverlay');
+  const countdownNumber = document.getElementById('countdownNumber');
+    // Localization removed per requirement; UI uses static English strings
+  // Level 6 timing: ensure we have a session start timestamp
+  let level6Start = Number(localStorage.getItem('level6Start')) || Date.now();
+  try { localStorage.setItem('level6Start', String(level6Start)); } catch {}
+
+    function updateRects() {
+      const frameRect = playfield.parentElement.getBoundingClientRect();
+      // Calculate an inner rect that avoids the target bands
+      state.playRect = {
+        left: frameRect.left + EDGE_LEFT,
+        top: frameRect.top + EDGE_TOP,
+        right: frameRect.right - EDGE_RIGHT,
+        bottom: frameRect.bottom - EDGE_BOTTOM,
+        width: frameRect.width - EDGE_LEFT - EDGE_RIGHT,
+        height: frameRect.height - EDGE_TOP - EDGE_BOTTOM
+      };
+    }
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+    function labelFromSrc(src) {
+      const base = src.split('/').pop().replace(/\.(png|jpg|jpeg|gif)$/i, '');
+      return base.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function createTool(src) {
+      const el = document.createElement('img');
+      el.src = src;
+      el.alt = 'Tool';
+      el.className = 'tool';
+      playfield.appendChild(el);
+
+      const w = 72, h = 72;
+  const x = rand(0, Math.max(10, state.playRect.width - w));
+  const y = rand(0, Math.max(10, state.playRect.height - h));
+      const speed = rand(60, 140);
+      const angle = rand(0, Math.PI * 2);
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
+      const tool = { el, x, y, vx, vy, w, h, dragging: false, collected: false, offsetX: 0, offsetY: 0, label: labelFromSrc(src) };
+  el.style.transform = `translate(${x + EDGE_LEFT}px, ${y + EDGE_TOP}px)`;
+
+      // drag start
+      el.addEventListener('pointerdown', (e) => {
+        if (tool.collected) return;
+        tool.dragging = true;
+        el.classList.add('dragging');
+        el.setPointerCapture(e.pointerId);
+        updateRects();
+        tool.offsetX = e.clientX - (state.playRect.left + tool.x);
+        tool.offsetY = e.clientY - (state.playRect.top + tool.y);
+      });
+      // drag move
+      el.addEventListener('pointermove', (e) => {
+        if (!tool.dragging || tool.collected) return;
+  const px = e.clientX - state.playRect.left - tool.offsetX;
+  const py = e.clientY - state.playRect.top - tool.offsetY;
+  tool.x = clamp(px, 0, state.playRect.width - tool.w);
+  tool.y = clamp(py, 0, state.playRect.height - tool.h);
+  el.style.transform = `translate(${tool.x + EDGE_LEFT}px, ${tool.y + EDGE_TOP}px)`;
+
+        highlightTargetAtPoint(e.clientX, e.clientY, tool.label);
+      });
+      // drag end
+      el.addEventListener('pointerup', (e) => {
+        if (!tool.dragging || tool.collected) return;
+        tool.dragging = false;
+        el.classList.remove('dragging');
+        el.releasePointerCapture(e.pointerId);
+        updateRects();
+        const target = targetAtPoint(e.clientX, e.clientY);
+        if (target && target.dataset.label === tool.label) {
+          collectToolIntoTarget(tool, target);
+        } else {
+          const angle = rand(0, Math.PI * 2);
+          const speed = rand(60, 140);
+          tool.vx = Math.cos(angle) * speed;
+          tool.vy = Math.sin(angle) * speed;
+          if (target) {
+            target.classList.add('animate-[shake_0.25s_ease]');
+            setTimeout(() => target.classList.remove('animate-[shake_0.25s_ease]'), 260);
+          }
+        }
+        clearAllHighlights();
+      });
+
+      return tool;
+    }
+
+    function createJet() {
+      const el = document.createElement('div');
+      el.className = 'jet';
+      el.title = 'Danger! Jet will remove a random completed answer if touched!';
+      playfield.appendChild(el);
+
+      const w = 60, h = 60;
+      const x = rand(0, Math.max(10, state.playRect.width - w));
+      const y = rand(0, Math.max(10, state.playRect.height - h));
+      const speed = rand(80, 160);
+      const angle = rand(0, Math.PI * 2);
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
+      const jet = { el, x, y, vx, vy, w, h };
+      el.style.transform = `translate(${x + EDGE_LEFT}px, ${y + EDGE_TOP}px)`;
+
+      // Jet click handler - removes random completed answer
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        removeRandomAnswer(jet);
+      });
+
+      return jet;
+    }
+
+    function removeRandomAnswer(clickedJet) {
+      // Find all filled target boxes
+      const filledTargets = Array.from(document.querySelectorAll('.drop-target.filled'));
+      if (filledTargets.length === 0) return;
+
+      // Pick a random filled target
+      const randomTarget = filledTargets[Math.floor(Math.random() * filledTargets.length)];
+      const slot = randomTarget.querySelector('.slot img');
+      if (!slot) return;
+
+      // Create explosion effect at jet location
+      createExplosionEffect(clickedJet.x + EDGE_LEFT + clickedJet.w/2, clickedJet.y + EDGE_TOP + clickedJet.h/2);
+
+      // Get the tool info from the slot
+      const toolSrc = slot.src;
+      const toolLabel = slot.alt;
+
+      // Remove the thumbnail and unfill the target
+      slot.remove();
+      randomTarget.classList.remove('filled');
+
+      // Decrease collected count
+      state.collected = Math.max(0, state.collected - 1);
+      updateScore();
+
+      // Create a new moving tool to replace the removed one
+      setTimeout(() => {
+        const newTool = createToolFromSrc(toolSrc, toolLabel);
+        state.tools.push(newTool);
+      }, 500);
+
+      // Remove the jet after use
+      clickedJet.el.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+      clickedJet.el.style.transform += ' scale(0)';
+      clickedJet.el.style.opacity = '0';
+      setTimeout(() => {
+        clickedJet.el.remove();
+        const jetIndex = state.jets.indexOf(clickedJet);
+        if (jetIndex > -1) state.jets.splice(jetIndex, 1);
+        
+        // Spawn a new jet to maintain at least 2 jets
+        spawnNewJetIfNeeded();
+      }, 300);
+    }
+
+    function spawnNewJetIfNeeded() {
+      if (!state.running) return;
+      
+      // Always maintain at least 2 jets
+      if (state.jets.length < 2) {
+        setTimeout(() => {
+          if (state.running) {
+            state.jets.push(createJet());
+          }
+        }, rand(1000, 3000)); // Spawn new jet after 1-3 seconds
+      }
+    }
+
+    function createToolFromSrc(src, label) {
+      const el = document.createElement('img');
+      el.src = src;
+      el.alt = 'Tool';
+      el.className = 'tool';
+      playfield.appendChild(el);
+
+      const w = 72, h = 72;
+      const x = rand(0, Math.max(10, state.playRect.width - w));
+      const y = rand(0, Math.max(10, state.playRect.height - h));
+      const speed = rand(60, 140);
+      const angle = rand(0, Math.PI * 2);
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
+      const tool = { el, x, y, vx, vy, w, h, dragging: false, collected: false, offsetX: 0, offsetY: 0, label };
+      el.style.transform = `translate(${x + EDGE_LEFT}px, ${y + EDGE_TOP}px)`;
+
+      // Add the same event listeners as createTool function
+      el.addEventListener('pointerdown', (e) => {
+        if (tool.collected) return;
+        tool.dragging = true;
+        el.classList.add('dragging');
+        el.setPointerCapture(e.pointerId);
+        updateRects();
+        tool.offsetX = e.clientX - (state.playRect.left + tool.x);
+        tool.offsetY = e.clientY - (state.playRect.top + tool.y);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!tool.dragging || tool.collected) return;
+        const px = e.clientX - state.playRect.left - tool.offsetX;
+        const py = e.clientY - state.playRect.top - tool.offsetY;
+        tool.x = clamp(px, 0, state.playRect.width - tool.w);
+        tool.y = clamp(py, 0, state.playRect.height - tool.h);
+        el.style.transform = `translate(${tool.x + EDGE_LEFT}px, ${tool.y + EDGE_TOP}px)`;
+        highlightTargetAtPoint(e.clientX, e.clientY, tool.label);
+      });
+      el.addEventListener('pointerup', (e) => {
+        if (!tool.dragging || tool.collected) return;
+        tool.dragging = false;
+        el.classList.remove('dragging');
+        el.releasePointerCapture(e.pointerId);
+        updateRects();
+        const target = targetAtPoint(e.clientX, e.clientY);
+        if (target && target.dataset.label === tool.label) {
+          collectToolIntoTarget(tool, target);
+        } else {
+          const angle = rand(0, Math.PI * 2);
+          const speed = rand(60, 140);
+          tool.vx = Math.cos(angle) * speed;
+          tool.vy = Math.sin(angle) * speed;
+          if (target) {
+            target.classList.add('animate-[shake_0.25s_ease]');
+            setTimeout(() => target.classList.remove('animate-[shake_0.25s_ease]'), 260);
+          }
+        }
+        clearAllHighlights();
+      });
+
+      return tool;
+    }
+
+    function createExplosionEffect(x, y) {
+      const explosion = document.createElement('div');
+      explosion.style.position = 'absolute';
+      explosion.style.left = x + 'px';
+      explosion.style.top = y + 'px';
+      explosion.style.width = '80px';
+      explosion.style.height = '80px';
+      explosion.style.background = 'radial-gradient(circle, #ff6b35, #f7931e, transparent)';
+      explosion.style.borderRadius = '50%';
+      explosion.style.transform = 'translate(-50%, -50%) scale(0)';
+      explosion.style.transition = 'transform 0.4s ease, opacity 0.4s ease';
+      explosion.style.pointerEvents = 'none';
+      explosion.style.zIndex = '40';
+      playfield.appendChild(explosion);
+
+      requestAnimationFrame(() => {
+        explosion.style.transform = 'translate(-50%, -50%) scale(3)';
+        explosion.style.opacity = '0';
+      });
+
+      setTimeout(() => explosion.remove(), 400);
+    }
+
+    function clearAllHighlights() { document.querySelectorAll('.drop-target').forEach(t => t.classList.remove('highlight')); }
+    function highlightTargetAtPoint(x, y, expectedLabel) {
+      let any = null;
+      document.querySelectorAll('.drop-target').forEach(t => {
+        const r = t.getBoundingClientRect();
+        const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        if (inside && t.dataset.label === expectedLabel) { t.classList.add('highlight'); any = t; } else { t.classList.remove('highlight'); }
+      });
+      return any;
+    }
+    function targetAtPoint(x, y) {
+      let hit = null;
+      document.querySelectorAll('.drop-target').forEach(t => {
+        const r = t.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit = t;
+      });
+      return hit;
+    }
+    function collectToolIntoTarget(tool, target) {
+      if (tool.collected) return;
+      tool.collected = true;
+      tool.el.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+      tool.el.style.opacity = '0';
+      const slot = target.querySelector('.slot');
+      if (slot) {
+        const thumb = document.createElement('img');
+        thumb.src = tool.el.src;
+        thumb.alt = tool.label;
+        thumb.className = 'tiny';
+        slot.innerHTML = '';
+        slot.appendChild(thumb);
+      }
+      // Mark the target as filled (green state)
+      target.classList.add('filled');
+      
+      setTimeout(() => tool.el.remove(), 220);
+      state.collected += 1; updateScore();
+      if (state.collected >= state.total) showComplete();
+    }
+
+  function updateScore() { scoreEl.textContent = `Score: ${state.collected} / ${state.total}`; }
+    function showComplete() {
+      completeOverlay.style.display = 'flex';
+      state.running = false;
+      stopTimer();
+      // Persist Level 6 time into shared levelTimes array
+      try {
+        const raw = localStorage.getItem('levelTimes');
+        const arr = raw ? JSON.parse(raw) : [0,0,0,0,0,0];
+        const elapsed = Math.max(0, Math.round((Date.now() - level6Start) / 1000));
+        arr[5] = (Number(arr[5]) || 0) + elapsed; // index 5 corresponds to Tool Match-Up (Level 6)
+        localStorage.setItem('levelTimes', JSON.stringify(arr));
+      } catch {}
+      // Fade out the game container so the background shows through
+      const frame = document.querySelector('.game-frame');
+      if (frame) {
+        // Delay ever so slightly so the overlay text is visible, then fade out
+        const overlayDelay = 6000; // extended by +5s
+        setTimeout(() => frame.classList.add('fade-out'), overlayDelay);
+      }
+      // Create floating cards overlay (avoid duplicates) after delay
+      setTimeout(() => {
+        if (document.getElementById('cardsOverlay')) return;
+        const overlay = document.createElement('div');
+        overlay.id = 'cardsOverlay';
+        overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center opacity-0 transition-opacity duration-500';
+        overlay.style.background = 'rgba(2,6,23,0.75)';
+        overlay.style.backdropFilter = 'blur(6px)';
+
+  const wrapper = document.createElement('div');
+        wrapper.className = 'w-[92%] max-w-5xl mx-auto text-center';
+
+        const title = document.createElement('h2');
+        title.className = 'text-2xl md:text-3xl font-extrabold mb-4';
+  title.innerHTML = `<span class="text-cyan-300">The Great Heist</span> — Completed`;
+
+        const sub = document.createElement('p');
+        sub.className = 'text-cyan-200/90 mb-6';
+  sub.textContent = 'Your crew mastered every challenge:';
+
+    const grid = document.createElement('div');
+    grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4';
+
+        // Load per-level times and attach to cards (in seconds)
+        let levelTimes = [0,0,0,0,0,0];
+        try {
+          const raw = localStorage.getItem('levelTimes');
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length >= 5) levelTimes = arr.map(v => Number(v) || 0);
+          }
+        } catch {}
+
+        const challenges = [
+          { idx: 0, title: 'The Vanishing Act', emoji: '👑', skill: 'Object Removal & Restoration', color: 'gold' },
+          { idx: 1, title: 'Fast & Flip-rious', emoji: '🔑', skill: 'Selection and Transform Tools', color: 'gold' },
+          { idx: 2, title: 'Red Light, Green Light', emoji: '🚦', skill: 'Adjustment Layers & Color Replacement', color: 'gold' },
+          { idx: 3, title: 'Ghost Protocol', emoji: '🕵️', skill: 'Layer Hierarchy & Clipping Masks', color: 'gold' },
+          { idx: 4, title: 'Identity Forge', emoji: '📄', skill: 'Document Design & Typography', color: 'gold' },
+          { idx: 5, title: 'Tool Match-Up', emoji: '🧩', skill: 'Tool Recognition & Matching', color: 'gold' },
+        ];
+
+        // Map challenge titles to back images
+        const cardBacks = {
+          'The Vanishing Act': 'images/task1_crownA.png',
+          'Fast & Flip-rious': 'images/task2_key.png',
+          'Red Light, Green Light': 'images/task3_redlight.png',
+          'Ghost Protocol': 'images/Task4output.jpg',
+          'Identity Forge': 'images/passportoutput.png',
+          'Tool Match-Up': 'images/task5_tools.png'
+        };
+
+        // Helper to create a flip card element
+        const makeFlipCard = (c) => {
+          const card = document.createElement('div');
+          card.className = 'neon-card border-2 rounded-xl bg-black/40 hover:bg-black/50 overflow-hidden';
+          card.setAttribute('data-color', c.color);
+
+          // Outer padding kept outside flipping surface to avoid clipping glow
+          const pad = document.createElement('div');
+          pad.className = 'p-4';
+
+          const flip = document.createElement('div');
+          flip.className = 'flip-card w-full';
+          const box = document.createElement('div');
+          box.className = 'flip-inner relative w-full h-44 md:h-52 rounded-lg';
+
+          const front = document.createElement('div');
+          front.className = 'flip-front absolute inset-0 flex flex-col items-center justify-center text-center px-2';
+          const header = document.createElement('div');
+          header.className = 'text-3xl mb-2';
+          header.textContent = c.emoji;
+          const h3 = document.createElement('h3');
+          h3.className = 'text-white font-extrabold text-lg md:text-xl mb-1';
+          h3.textContent = c.title;
+          const p = document.createElement('p');
+          p.className = 'text-cyan-200 text-sm';
+          p.textContent = c.skill;
+          const time = document.createElement('div');
+          time.className = 'mt-2 text-emerald-300 text-sm font-semibold';
+          // Use existing formatMMSS util
+          time.textContent = `⏱ Time Spent: ${formatMMSS(Math.max(0, Math.round(levelTimes[c.idx] || 0)))}`;
+          front.appendChild(header);
+          front.appendChild(h3);
+          front.appendChild(p);
+          front.appendChild(time);
+
+          const back = document.createElement('div');
+          back.className = 'flip-back absolute inset-0 flex items-center justify-center p-2';
+          const img = document.createElement('img');
+          img.src = cardBacks[c.title] || '';
+          img.alt = `${c.title} image`;
+          img.className = 'w-full h-full object-contain rounded-md pointer-events-none';
+          // graceful fallback if missing
+          img.onerror = function() {
+            this.replaceWith(Object.assign(document.createElement('div'), { className: 'text-cyan-200/80 text-sm text-center', textContent: 'Challenge image missing' }));
+          };
+          back.appendChild(img);
+
+          box.appendChild(front);
+          box.appendChild(back);
+          flip.appendChild(box);
+          pad.appendChild(flip);
+          card.appendChild(pad);
+          return card;
+        };
+
+        // Add first three normally
+        grid.appendChild(makeFlipCard(challenges[0]));
+        grid.appendChild(makeFlipCard(challenges[1]));
+        grid.appendChild(makeFlipCard(challenges[2]));
+
+        // Create a centered row for the last three (Ghost Protocol + Identity Forge + Tool Match-Up)
+        const centerRow = document.createElement('div');
+        centerRow.className = 'col-span-1 sm:col-span-2 lg:col-span-3 flex justify-center gap-4 flex-wrap';
+        const gp = makeFlipCard(challenges[3]);
+        const id = makeFlipCard(challenges[4]);
+        const tm = makeFlipCard(challenges[5]);
+        // give them fixed widths so they center nicely
+        gp.classList.add('w-60','md:w-64');
+        id.classList.add('w-60','md:w-64');
+        tm.classList.add('w-60','md:w-64');
+        centerRow.appendChild(gp);
+        centerRow.appendChild(id);
+        centerRow.appendChild(tm);
+        grid.appendChild(centerRow);
+
+        const btn = document.createElement('button');
+        btn.id = 'exitTicket';
+        btn.className = 'mt-6 px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow';
+        btn.textContent = 'EXIT ticket';
+        btn.addEventListener('click', () => {
+          // open Google form in new tab
+          window.open('https://forms.gle/Ku8gvDMesaDauh2EA', '_blank');
+        });
+
+        wrapper.appendChild(title);
+        wrapper.appendChild(sub);
+        wrapper.appendChild(grid);
+        wrapper.appendChild(btn);
+        overlay.appendChild(wrapper);
+        document.body.appendChild(overlay);
+        // fade in
+        requestAnimationFrame(() => overlay.classList.replace('opacity-0', 'opacity-100'));
+      }, 6000);
+    }
+    function hideComplete() { completeOverlay.style.display = 'none'; state.running = true; }
+
+    function formatMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      if (!centerTimerBadge) return;
+      centerTimerBadge.textContent = formatMMSS(state.timerSeconds);
+      
+      // Start shaking boxes at 20 seconds
+      if (state.timerSeconds <= 20 && state.timerSeconds > 0) {
+        document.querySelectorAll('.drop-target').forEach(box => {
+          if (!box.classList.contains('panic-shake')) {
+            box.classList.add('panic-shake');
+          }
+        });
+      }
+      
+      if (state.timerSeconds <= 10) {
+        centerTimerBadge.classList.remove('text-cyan-200');
+        centerTimerBadge.classList.add('text-red-300');
+        centerTimerBadge.style.borderColor = '#f87171';
+      } else {
+        centerTimerBadge.classList.add('text-cyan-200');
+        centerTimerBadge.classList.remove('text-red-300');
+        centerTimerBadge.style.borderColor = 'var(--neon-cyan)';
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timerSeconds = 90;
+      updateTimerUI();
+      centerTimer.style.display = 'flex';
+      state.timerId = setInterval(() => {
+        if (!state.running) return;
+        state.timerSeconds -= 1;
+        updateTimerUI();
+        if (state.timerSeconds <= 0) {
+          stopTimer();
+          explodeAndRestart();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function explodeAndRestart() {
+      // Stop shaking boxes
+      document.querySelectorAll('.drop-target').forEach(box => {
+        box.classList.remove('panic-shake');
+      });
+      
+      // Visual burst from any filled target slots
+      const frame = document.querySelector('.game-frame');
+      const frameRect = frame.getBoundingClientRect();
+      const inner = state.playRect;
+      const filled = document.querySelectorAll('.drop-target .slot img');
+      filled.forEach(img => {
+        const slotRect = img.getBoundingClientRect();
+        const ghost = document.createElement('img');
+        ghost.src = img.src;
+        ghost.className = 'pointer-events-none tiny';
+        ghost.style.position = 'absolute';
+        ghost.style.left = `${slotRect.left - frameRect.left}px`;
+        ghost.style.top = `${slotRect.top - frameRect.top}px`;
+        ghost.style.transition = 'transform 0.6s ease-out, opacity 0.6s ease-out';
+        frame.appendChild(ghost);
+        // target random inner position
+        const tx = rand(inner.left + 10, inner.right - 46) - frameRect.left;
+        const ty = rand(inner.top + 10, inner.bottom - 46) - frameRect.top;
+        requestAnimationFrame(() => {
+          ghost.style.transform = `translate(${tx - (slotRect.left - frameRect.left)}px, ${ty - (slotRect.top - frameRect.top)}px) scale(1.3)`;
+          ghost.style.opacity = '0';
+        });
+        setTimeout(() => ghost.remove(), 650);
+      });
+
+      // Clear any thumbnails in targets
+      document.querySelectorAll('.drop-target .slot').forEach(s => s.innerHTML = '');
+      
+      // Show failure message after burst animation
+      setTimeout(() => {
+        showFailureOverlay();
+      }, 700);
+    }
+
+    function showFailureOverlay() {
+      const failureOverlay = document.getElementById('failureOverlay');
+      failureOverlay.style.display = 'flex';
+    }
+
+    function hideFailureOverlay() {
+      const failureOverlay = document.getElementById('failureOverlay');
+      failureOverlay.style.display = 'none';
+    }
+
+    function createTargetBox(label) {
+      const box = document.createElement('div');
+      box.className = 'drop-target p-2 rounded-xl border-2 bg-black/30 backdrop-blur-sm shadow relative min-w-[120px]';
+      box.style.borderColor = 'var(--neon-magenta)';
+      box.dataset.label = label;
+      box.innerHTML = `<div class="text-base text-pink-200/90 font-semibold mb-1 truncate">${label}</div>
+        <div class="slot w-16 h-16 mx-auto rounded-lg border border-pink-400/40 bg-white/5 flex items-center justify-center"></div>`;
+      return box;
+    }
+
+    function buildTargets() {
+      targetsTop.innerHTML = '';
+      targetsRight.innerHTML = '';
+      targetsBottom.innerHTML = '';
+      targetsLeft.innerHTML = '';
+
+      // Distribute 18 tools: Top(5), Right(4), Bottom(5), Left(4)
+      const topCount = 5, rightCount = 4, bottomCount = 5; // left gets the rest
+      // Sort labels alphabetically (natural sort so Tool2 < Tool10)
+      const labels = TOOL_SOURCES
+        .map(labelFromSrc)
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
+
+      labels.slice(0, topCount).forEach(l => targetsTop.appendChild(createTargetBox(l)));
+      labels.slice(topCount, topCount + rightCount).forEach(l => targetsRight.appendChild(createTargetBox(l)));
+      labels.slice(topCount + rightCount, topCount + rightCount + bottomCount).forEach(l => targetsBottom.appendChild(createTargetBox(l)));
+      labels.slice(topCount + rightCount + bottomCount).forEach(l => targetsLeft.appendChild(createTargetBox(l)));
+    }
+
+    function initTools() {
+      // Clear old
+      playfield.querySelectorAll('.tool').forEach(n => n.remove());
+      playfield.querySelectorAll('.jet').forEach(n => n.remove());
+      state.tools = []; state.jets = []; state.collected = 0; updateScore();
+      buildTargets();
+      TOOL_SOURCES.forEach(src => state.tools.push(createTool(src)));
+      
+      updateRects();
+    }
+
+    function startJets() {
+      // Initialize with 2 jets after game starts
+      setTimeout(() => {
+        if (state.running) {
+          state.jets.push(createJet());
+        }
+      }, 1000);
+      setTimeout(() => {
+        if (state.running) {
+          state.jets.push(createJet());
+        }
+      }, 2500);
+    }
+
+    function step(ts) {
+      if (!state.lastTs) state.lastTs = ts;
+      const dt = Math.min(0.032, (ts - state.lastTs) / 1000);
+      state.lastTs = ts;
+      if (state.running) {
+  const W = state.playRect.width; const H = state.playRect.height;
+        // Update tools
+        for (const tool of state.tools) {
+          if (tool.collected || tool.dragging) continue;
+          tool.x += tool.vx * dt; tool.y += tool.vy * dt;
+
+          if (tool.x <= 0) { tool.x = 0; tool.vx = Math.abs(tool.vx); }
+          if (tool.y <= 0) { tool.y = 0; tool.vy = Math.abs(tool.vy); }
+          if (tool.x + tool.w >= W) { tool.x = W - tool.w; tool.vx = -Math.abs(tool.vx); }
+          if (tool.y + tool.h >= H) { tool.y = H - tool.h; tool.vy = -Math.abs(tool.vy); }
+          tool.el.style.transform = `translate(${tool.x + EDGE_LEFT}px, ${tool.y + EDGE_TOP}px)`;
+        }
+        
+        // Update jets
+        for (const jet of state.jets) {
+          jet.x += jet.vx * dt; jet.y += jet.vy * dt;
+
+          if (jet.x <= 0) { jet.x = 0; jet.vx = Math.abs(jet.vx); }
+          if (jet.y <= 0) { jet.y = 0; jet.vy = Math.abs(jet.vy); }
+          if (jet.x + jet.w >= W) { jet.x = W - jet.w; jet.vx = -Math.abs(jet.vx); }
+          if (jet.y + jet.h >= H) { jet.y = H - jet.h; jet.vy = -Math.abs(jet.vy); }
+          jet.el.style.transform = `translate(${jet.x + EDGE_LEFT}px, ${jet.y + EDGE_TOP}px)`;
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function restart() { 
+      hideComplete(); 
+      hideFailureOverlay();
+      // Remove shaking from all boxes
+      document.querySelectorAll('.drop-target').forEach(box => {
+        box.classList.remove('panic-shake');
+      });
+      state.lastTs = 0; 
+      initTools(); 
+      showCountdown(); 
+    }
+
+    function showStartOverlay() {
+      state.running = false;
+      stopTimer();
+      centerTimer.style.display = 'none';
+      startOverlay.style.display = 'flex';
+    }
+
+    function showCountdown() {
+      startOverlay.style.display = 'none';
+      state.running = false;
+      let c = 3;
+      countdownNumber.textContent = c;
+      countdownOverlay.style.display = 'flex';
+      const id = setInterval(() => {
+        c -= 1;
+        if (c > 0) {
+          countdownNumber.textContent = c;
+        } else {
+          countdownNumber.textContent = 'Go!';
+          clearInterval(id);
+          setTimeout(() => {
+            countdownOverlay.style.display = 'none';
+            state.running = true;
+            startTimer();
+            startJets(); // Start spawning jets when game begins
+          }, 500);
+        }
+      }, 1000);
+    }
+
+  window.addEventListener('resize', updateRects);
+  // Restart button removed from completion overlay per design
+  restartTop.addEventListener('click', restart);
+  startBtn.addEventListener('click', showCountdown);
+  document.getElementById('tryAgainBtn').addEventListener('click', restart);
+  // Language toggle removed
+
+  updateRects();
+  initTools();
+  showStartOverlay();
+  // Static strings are in HTML; no localization updates needed
+  requestAnimationFrame(step);
+  </script>
+</body>
+</html>
